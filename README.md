@@ -7,15 +7,15 @@ All numbers in the revised manuscript (Tables 2–4, Section 5.6) come from the 
 
 | File | What it is |
 |---|---|
-| `corrected_scoring.py` | Corrected scoring: fixed anchors, renormalised prototypes, softmax score `R` in [1, 11], argmax primary rule, dev-only thresholds, majority + TF–IDF baselines |
-| `train_prototypes.py` | Prototype-training ablation (margin loss, Eq. 8): trains only the three prototype vectors, encoder frozen |
+| `scripts/corrected_scoring.py` | Corrected scoring: fixed anchors, renormalised prototypes, softmax score `R` in [1, 11], argmax primary rule, dev-only thresholds, majority + TF–IDF baselines |
+| `scripts/train_prototypes.py` | Prototype-training ablation (margin loss, Eq. 8): trains only the three prototype vectors, encoder frozen |
 | `fixed_anchors.json` | Fixed anchor sentences: semantic Safe 10 / Borderline 10 / Harmful 11; sentiment Positive 10 / Neutral 9 / Negative 12 |
 | `data/rescored_1023.csv` | All 1,023 segments rescored with the corrected rule |
 | `data/test_predictions.csv` | The held-out test set (n = 100) with predictions |
 | `data/human_labels.csv` | Human labels for the 200 labelled segments (plain-text export of the two label columns of the Human Check file; the .xlsx itself is not in this repo) |
 | `data/metrics.json` | Corrected scoring results |
 | `data/metrics_train_main_split.json` | Trained-vs-untrained prototype results |
-| `figures/` | Figure-generation script (`make_figures.py`) — run it to regenerate Figures 4.7–4.12, 4.15 and the confusion matrix from the CSVs |
+| `scripts/make_figures.py` | Figure-generation script — run it to regenerate Figures 4.7–4.12, 4.15 and the confusion matrix from the CSVs |
 | 
 
 Raw video files are **not** included, for copyright reasons. Only transcripts and derived outputs are shared. The dataset is available from the corresponding author on reasonable request, subject to the copyright and terms of the platforms from which the clips were circulated.
@@ -34,16 +34,16 @@ Raw video files are **not** included, for copyright reasons. Only transcripts an
 
 # 2. Corrected scoring (about 30 minutes on CPU the first time: it downloads
 #    intfloat/multilingual-e5-large and encodes 1,023 segments)
-python corrected_scoring.py
-# -> writes rescored_1023.csv, test_predictions.csv, metrics.json
+python scripts/corrected_scoring.py
+# -> writes data/rescored_1023.csv, data/test_predictions.csv, data/metrics.json
 
 # 3. Prototype-training ablation (embeddings are cached to embeddings_cache.npz,
 #    so a re-run takes seconds after the first encoding)
-python train_prototypes.py
-# -> writes metrics_train_main_split.json
+python scripts/train_prototypes.py
+# -> writes data/metrics_train.json
 
 # 4. Figures
-python figures/make_figures.py
+python scripts/make_figures.py
 ```
 
 ## Settings (frozen, reported in the manuscript)
