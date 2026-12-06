@@ -120,7 +120,7 @@ def main():
     from sklearn.metrics import accuracy_score, classification_report
     from sklearn.model_selection import train_test_split
 
-    with open(BASE / "fixed_anchors.json") as f:
+    with open(BASE / "data" / "fixed_anchors.json") as f:
         anchors = json.load(f)
     df = pd.read_csv(BASE / "LLM e5 Learge Model Integration.csv")
     hc = pd.read_excel(BASE / "Human Check Untitled_final dataset.xlsx")

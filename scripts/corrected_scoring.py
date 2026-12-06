@@ -57,7 +57,7 @@ import pandas as pd
 
 # ---------------------------------------------------------------- config
 BASE = Path(__file__).resolve().parent.parent  # repo root, so run from anywhere
-ANCHORS_PATH = BASE / "fixed_anchors.json"
+ANCHORS_PATH = BASE / "data" / "fixed_anchors.json"
 LLM_CSV = BASE / "LLM e5 Learge Model Integration.csv"
 HUMAN_XLSX = BASE / "Human Check Untitled_final dataset.xlsx"
 
