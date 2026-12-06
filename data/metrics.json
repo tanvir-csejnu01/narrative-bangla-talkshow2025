@@ -1,0 +1,117 @@
+{
+  "split": "stratified (NO broadcast grouping — see warning above)",
+  "dev_n": 100,
+  "test_n": 100,
+  "score": "R = sum_c w_c * P(c|x), in [1, 11]; percentile thresholds on R",
+  "thresholds_dev": {
+    "semantic_q35": 5.496375845372677,
+    "semantic_q75": 5.6544792130589485,
+    "sentiment_q30": -0.007919567823410035,
+    "sentiment_q70": 0.0011480033397674551
+  },
+  "tau_p": 0.1,
+  "weights": {
+    "safe": 1.0,
+    "borderline": 5.0,
+    "harmful": 11.0
+  },
+  "seed": 42,
+  "baseline_majority_test_accuracy": 0.49,
+  "baseline_tfidf_logreg": {
+    "per_class": {
+      "safe": {
+        "precision": 0.429,
+        "recall": 0.194,
+        "f1": 0.267,
+        "support": 31
+      },
+      "borderline": {
+        "precision": 0.538,
+        "recall": 0.857,
+        "f1": 0.661,
+        "support": 49
+      },
+      "harmful": {
+        "precision": 0.5,
+        "recall": 0.2,
+        "f1": 0.286,
+        "support": 20
+      }
+    },
+    "accuracy": 0.52,
+    "macro_f1": 0.405
+  },
+  "proposed_pred_argmax": {
+    "per_class": {
+      "safe": {
+        "precision": 0.279,
+        "recall": 0.613,
+        "f1": 0.384,
+        "support": 31
+      },
+      "borderline": {
+        "precision": 0.5,
+        "recall": 0.184,
+        "f1": 0.269,
+        "support": 49
+      },
+      "harmful": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 20
+      }
+    },
+    "accuracy": 0.28,
+    "macro_f1": 0.217
+  },
+  "proposed_pred_percentile": {
+    "per_class": {
+      "safe": {
+        "precision": 0.294,
+        "recall": 0.323,
+        "f1": 0.308,
+        "support": 31
+      },
+      "borderline": {
+        "precision": 0.561,
+        "recall": 0.469,
+        "f1": 0.511,
+        "support": 49
+      },
+      "harmful": {
+        "precision": 0.08,
+        "recall": 0.1,
+        "f1": 0.089,
+        "support": 20
+      }
+    },
+    "accuracy": 0.35,
+    "macro_f1": 0.303
+  },
+  "sentiment_on_100_human_labels": {
+    "n": 100,
+    "per_class": {
+      "positive": {
+        "precision": 0.848,
+        "recall": 0.737,
+        "f1": 0.789,
+        "support": 38
+      },
+      "neutral": {
+        "precision": 0.641,
+        "recall": 0.714,
+        "f1": 0.676,
+        "support": 35
+      },
+      "negative": {
+        "precision": 0.714,
+        "recall": 0.741,
+        "f1": 0.727,
+        "support": 27
+      }
+    },
+    "accuracy": 0.73,
+    "macro_f1": 0.731
+  }
+}

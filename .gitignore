@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.env
+# Large / generated files - re-created by running the scripts
+embeddings_cache.npz
+*.npz
+# OS / editor
+.DS_Store
+.vscode/

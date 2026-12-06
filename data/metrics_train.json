@@ -1,0 +1,80 @@
+{
+  "margin": 0.1,
+  "tau": 0.1,
+  "lr": 0.005,
+  "epochs": 100,
+  "dev_loss_first": 1.8640849590301514,
+  "dev_loss_last": 1.1093249320983887,
+  "untrained_anchor_mean": {
+    "accuracy": 0.31,
+    "report": {
+      "borderline": {
+        "precision": 0.4166666666666667,
+        "recall": 0.10416666666666667,
+        "f1-score": 0.16666666666666666,
+        "support": 48.0
+      },
+      "harmful": {
+        "precision": 0.13333333333333333,
+        "recall": 0.1,
+        "f1-score": 0.11428571428571428,
+        "support": 20.0
+      },
+      "safe": {
+        "precision": 0.3287671232876712,
+        "recall": 0.75,
+        "f1-score": 0.45714285714285713,
+        "support": 32.0
+      },
+      "accuracy": 0.31,
+      "macro avg": {
+        "precision": 0.29292237442922375,
+        "recall": 0.31805555555555554,
+        "f1-score": 0.24603174603174605,
+        "support": 100.0
+      },
+      "weighted avg": {
+        "precision": 0.3318721461187215,
+        "recall": 0.31,
+        "f1-score": 0.2491428571428571,
+        "support": 100.0
+      }
+    }
+  },
+  "trained_margin_loss": {
+    "accuracy": 0.5,
+    "report": {
+      "borderline": {
+        "precision": 0.49411764705882355,
+        "recall": 0.875,
+        "f1-score": 0.631578947368421,
+        "support": 48.0
+      },
+      "harmful": {
+        "precision": 0.3333333333333333,
+        "recall": 0.05,
+        "f1-score": 0.08695652173913043,
+        "support": 20.0
+      },
+      "safe": {
+        "precision": 0.5833333333333334,
+        "recall": 0.21875,
+        "f1-score": 0.3181818181818182,
+        "support": 32.0
+      },
+      "accuracy": 0.5,
+      "macro avg": {
+        "precision": 0.47026143790849667,
+        "recall": 0.38125000000000003,
+        "f1-score": 0.3455724290964565,
+        "support": 100.0
+      },
+      "weighted avg": {
+        "precision": 0.49050980392156857,
+        "recall": 0.5,
+        "f1-score": 0.4223673809028499,
+        "support": 100.0
+      }
+    }
+  }
+}

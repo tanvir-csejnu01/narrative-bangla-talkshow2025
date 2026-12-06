@@ -1,0 +1,1057 @@
+% ============================================================================
+% MANUSCRIPT 7510407 — REVISED VERSION (Engineering Reports, minor revision)
+% Revised 2026-12-04/05. ALL changes in this revision are in blue, as requested
+% by the authors, so reviewers can locate them.
+% - Corrected scoring: fixed anchors (Safe 10 / Borderline 10 / Harmful 11),
+%   renormalised prototypes, R in [1,11], argmax primary rule, dev-only
+%   thresholds (dev n=100 / test n=100, stratified, seed 42).
+% - Corrected test results: argmax accuracy 0.28, macro-F1 0.22 (see §5.6).
+% - Placeholders were removed 2026-12-05: the dataset paragraph now states
+%   only facts verified from the book/files, the appendix is a single
+%   reproducibility section pointing to the GitHub repository, and the
+%   manuscript dates are left for the editorial office to insert.
+%   The Uveges/Lee reference entry has been corrected in the .bib.
+% - The DOI placeholder and the DD Month YYYY dates have been removed, not
+%   invented; the DOI is assigned by the publisher on acceptance.
+% ============================================================================
+\documentclass[APA,twocolumn]{USG} %twocolumn
+\usepackage{anyfontsize} %
+\usepackage{xcolor}     % For color definitions
+\usepackage{algorithm}
+%\usepackage{algorithmic}
+\usepackage{algpseudocode}
+\usepackage{amsmath}
+\usepackage{fontspec}
+
+\usepackage{array}
+\usepackage{makecell}
+\usepackage{multirow}
+\renewcommand{\arraystretch}{1.3}
+
+\newfontfamily\bengalifont[
+  Script=Bengali
+]{Noto Serif Bengali}
+
+\usepackage{caption}
+\captionsetup{justification=raggedright,singlelinecheck=false}
+\usepackage{comment}
+\usepackage{steinmetz}
+\graphicspath{{./images/}}
+\usepackage{hyperref}
+\articletype{ORIGINAL ARTICLE}%
+\subarticletype{Narrative Extraction from Talk-Show Video Clips}
+
+% Dates are left for the editorial office to insert; they were placeholders
+% (DD Month YYYY) in the submitted version and are not invented here.
+
+
+\begin{document}
+
+\title{LLM-Enhanced Prototype Learning for Semantic Risk Analysis of Bangla Political Talk-Show Videos}
+
+\transtitle{LLM-Enhanced Prototype Learning for Semantic Risk Analysis of Bangla Political Talk-Show Videos}
+
+% {\color{blue} The placeholder DOI 10.XXXX/doi-here has been removed.
+% The DOI is assigned by the publisher on acceptance; do not invent one.}
+
+% -------- Authors --------
+\author[1]{Fayjur Rahman Manik}
+\author[2]{Tanvir Ahammad}
+\author[3]{Md. Mahmudul Hasan}
+
+\authormark{F. R. Manik \textsc{et al.}}
+\titlemark{SEMANTIC RISK ANALYSIS OF BANGLA POLITICAL TALK-SHOW VIDEO SEGMENTS}
+
+% -------- Affiliations --------
+\address[1,2]{\orgdiv{Department of Computer Science and Engineering, }
+\orgname{Jagannath University, }
+\orgaddress{\city{Dhaka-1100, }\country{Bangladesh}}}
+
+\address[3]{\orgdiv{School of Science \& Technology,}
+\orgname{Bangladesh Open University, }
+\orgaddress{\city{Gazipur-1705, }\country{Bangladesh}}}
+
+
+% -------- Corresponding Author --------
+\corres{ Tanvir Ahammad (\email{tanvir@cse.jnu.ac.bd})}
+%\end{comment}
+% -------- Keywords --------
+\keywords{Bangla political discourse | semantic risk analysis | sentiment analysis | topic modeling | automatic speech recognition | multilingual embeddings | prototype learning}
+
+% -------- Abstract --------
+\abstract[ABSTRACT]{ \textcolor{blue}{Political talk-show clips, republished as short-form social videos, create a growing need for scalable, context-aware analysis of risky discourse in low-resource languages. This work proposes an end-to-end framework for Bangla political talk-show reels, integrating video acquisition, audio extraction, automatic speech recognition, Bangla-centric text preprocessing, and embedding-based semantic representation with the pretrained multilingual-E5-large encoder. The core contribution is a prototype-based semantic risk scoring strategy that separates discourse into Safe, Borderline, and Harmful categories using fixed, author-written anchor prototypes (Safe 10, Borderline 10, Harmful 11), renormalised prototype means, softmax class probabilities with temperature $\tau_p = 0.1$, and a continuous score $R(x_i) \in [1, 11]$ with weights $(1, 5, 11)$; the primary decision rule is $\arg\max_c P(c \mid x_i)$, with thresholds computed on a development set only. Sentiment polarity is estimated from the same embeddings as the difference of positive and negative anchor similarities. Experiments are conducted on a dataset of 1,023 Bangla political talk-show segments, with a human-labelled subset of 200 segments split into development ($n = 100$) and test ($n = 100$) sets. On the test set, the prototype method achieves accuracy 0.28 and macro F1-score 0.22 with the argmax rule (Harmful F1-score 0.00), and 0.35 and 0.30 with the percentile rule, below both the majority baseline (0.49) and a TF--IDF logistic-regression baseline (0.52 accuracy, 0.41 macro F1-score). Mean risk scores by human label are Safe 5.54, Borderline 5.58, and Harmful 5.54, showing that the anchor-mean prototypes do not separate the classes in embedding space. Sentiment classification reaches 0.73 accuracy on 100 human-labelled segments, and semantic risk and sentiment are strongly negatively correlated ($r = -0.70$), so they are not independent dimensions in this representation. The framework is therefore reported as a reproducible, interpretable baseline whose failure mode is diagnosed, rather than as a validated moderation tool; training only the three prototypes with the margin loss on the development set raises test accuracy from 0.28 to 0.53 (macro F1-score 0.41), above both baselines, and prototype training and anchor revision are identified as the necessary next steps.} }
+
+\maketitle
+%\afterpage{\aftergroup\restoregeometry}
+
+%\onecolumn
+
+\section{Introduction}
+\label{introduction}
+Short-form video platforms such as Facebook, YouTube, Instagram, and TikTok have significantly changed how people share and consume political information. Users often extract short videos—usually less than a minute—from televised political talk shows and circulate them on these platforms because they capture emotionally intense or controversial moments. These short videos often attract large audiences and can strongly influence public opinion~\cite{cite_11,huang2024exploring,Islam2025shortVideo,xue2025shortVideo}. However, the rapid spread of such content also increases the risk of misinformation (false or misleading information), implicit hate speech (subtle or indirect expressions of hatred or prejudice), and context-dependent harmful discourse (content that may be harmful depending on how or where people share it)~\cite{aimeur2023fake}.\newline 
+
+
+Manual monitoring of this large volume of multimedia content is difficult. Consequently, automated methods—such as computer algorithms that process and interpret language data—are increasingly used to analyze online discourse. In this context, previous studies in natural language processing (NLP), a field at the intersection of computer science, artificial intelligence, and linguistics, have explored hate speech detection, sentiment analysis, and offensive language classification using machine learning models (computer programs that learn from large amounts of data)~\cite{ML2021hateSpeech}. While these methods perform well on structured written text, they are less effective for spoken political discourse. In talk shows, meaning is often delivered through rhetorical framing (the way information is presented to influence perception), sarcasm (using irony to convey a meaning opposite to the literal words), or contextual implication (where meaning is inferred based on context) rather than explicit wording~\cite{zhou2023rhetorical}. \newline 
+
+
+Political talk shows present additional challenges for automated analysis due to multiple speakers, interruptions, and spontaneous discussions. When segments from these programs are shared as short clips, the removal of surrounding context can amplify provocative statements or misleading interpretations. Furthermore, harmful discourse in political communication is often implicit, appearing through framing strategies or cultural references rather than direct abusive language~\cite{osmonova2024knowledge}. \newline 
+
+
+These challenges are even greater for low-resource languages such as Bangla. Although Bangla is widely spoken, computational resources for Bangla natural language processing remain limited. Most existing studies focus on sentiment analysis of written social media text, rarely covering spoken discourse~\cite{pakray2025lowresource}. Furthermore, spoken Bangla differs from formal written language, frequently including informal grammar, regional vocabulary, and code-mixed English expressions~\cite{nahin2025bangla}. These linguistic characteristics make transcription and semantic analysis more difficult. \newline 
+
+
+Recent advances in large language models (LLMs)—deep learning models trained on extensive text data—and Transformer-based architectures, which use attention mechanisms to process sequences, have improved computational systems' ability to capture contextual meaning. For example, models such as RoBERTa, a pre-trained Transformer-based model for natural language understanding, demonstrate strong performance in representing semantic relationships within text~\cite{lv2024rbgat,roberta2025performance, pookduang2025Roverta}. Similarly, modern automatic speech recognition systems such as Whisper, an AI system for transcribing speech from audio and video, enable reliable transcription of multilingual speech~\cite{radford2022whisper, whisper2025adaptability}. Together, these developments facilitate analysis of spoken multimedia content using advanced natural language processing techniques. \newline 
+
+
+Despite these advances, several limitations remain. Many existing systems treat sentiment analysis, harmful content detection, and topic analysis as separate tasks, even though these dimensions represent different aspects of discourse and should be analyzed together~\cite{dicouse2025sentiment, dicsourse2025analyzing}. Furthermore, some LLM-based moderation approaches rely on direct generative predictions, which may reduce transparency and reproducibility in politically sensitive applications~\cite{moderation2025vlm}. \newline 
+
+
+To address these challenges, this study proposes an LLM (Large Language Model)-enhanced penalty–reward prototype learning framework for analyzing Bangla political talk-show video reels. The framework first converts video clips into textual transcripts using ASR (automatic speech recognition). Each segment is represented as a semantic embedding, generated by multilingual models for semantic similarity tasks [19]. The method uses a prototype-based scoring strategy, where each discourse category (Safe, Borderline, and Harmful) is represented by a prototype vector. Segments are evaluated by their similarity to these prototypes. {\color{blue} The penalty--reward mechanism in the primary method is the severity weighting itself (Section~3.6, Eq.~\eqref{eq:risk_score_derivative}): increasing similarity to a class whose weight exceeds the current score raises $R(x_i)$, and increasing similarity to a class whose weight is below the current score lowers it. Prototype training by gradient descent is not part of the primary method; it is evaluated only as an ablation in Section~5.6. The pipeline consists of video acquisition, audio extraction, speech transcription, text preprocessing, embedding generation, prototype-based scoring, sentiment analysis, and topic categorization.} \newline 
+
+
+The main contributions of this study are summarized as follows:
+\begin{itemize}
+	\item An end-to-end framework for analyzing Bangla political talk-show video reels that integrates multimedia preprocessing, speech transcription, and context-aware semantic discourse analysis.
+	
+	\item {\color{blue} A penalty--reward prototype scoring strategy, fully specified in Section~3.6 (Eqs.~\eqref{eq:risk_segment_embedding}--\eqref{eq:risk_pr_loss}), that produces interpretable semantic risk representations, enabling both continuous scoring and discrete classification into Safe, Borderline, and Harmful categories. The primary rule is $\arg\max_c P(c \mid x_i)$; a margin-loss prototype-training variant is evaluated only as an ablation in Section~5.6.}
+	
+	\item A multi-dimensional discourse analysis pipeline that jointly models semantic risk, sentiment polarity, and topic context, capturing complementary aspects of political communication.
+	
+	\item A newly constructed Bangla political talk-show dataset, along with a human-verified evaluation subset, enabling empirical validation of semantic risk classification in a low-resource setting.
+	
+	\item {\color{blue} A corrected, reproducible evaluation of that framework: on a held-out test set ($n = 100$) the anchor-mean prototype method achieves accuracy 0.28 and macro F1-score 0.22, below the majority baseline (0.49) and a TF--IDF baseline (0.52). The paper diagnoses why — the anchor-mean prototypes are near-identical in embedding space — and shows that training only the three prototypes with the margin loss on the development set raises test accuracy to 0.53 (macro F1-score 0.41), above both baselines (Section~5.6). The framework is therefore presented as an interpretable baseline for media monitoring research, not as a validated tool for automated content moderation.}
+\end{itemize}
+
+The remainder of this paper is organized as follows. Section~\ref{related_works} reviews related work on hate speech detection, short video analysis, and LLM-based discourse modeling. Section~\ref{method} presents the proposed methodology, including video preprocessing, speech transcription, embedding generation, and the penalty–reward prototype learning framework. Section~\ref{experiment} describes the dataset construction, experimental setup, and evaluation procedures. Section~\ref{resultanalysis} reports the experimental results and analyzes the relationships among semantic risk, sentiment polarity, and topic categories. Finally, Section~\ref{conclusion} concludes the paper and discusses limitations and directions for future research.
+
+\section{Related Works}
+\label{related_works}
+Automated hate speech detection on social media platforms has evolved significantly. The field has moved from initial keyword-based, rule-driven methodologies to sophisticated data-driven models that capture contextual and semantic nuances. Early techniques were computationally efficient but limited in their ability to identify implicit and context-dependent harmful expressions. Recent research underscores the importance of supervised learning using annotated datasets. These datasets enable models to learn semantic, emotional, and target-related features, which enhances detection performance. For instance, Awal et al.~\cite{awal2021angrybert} introduced AngryBERT, a multitask framework that simultaneously models hate speech, sentiment, and target identification. This approach demonstrates superior robustness compared to single-task models. Similarly, Senarath and Purohit~\cite{senarath2020semantic} showed that integrating multiple semantic feature representations, including corpus-based and neural embeddings, improves classification effectiveness. Transformer-based architectures, such as DistilBERT, further enhance contextual representation and scalability. These models surpassed earlier neural models in multi-class hate speech detection tasks~\cite{mutanga2020hate}. Additionally, Wullach et al.~\cite{wullach2020generative} proposed generative approaches to augment training data, thereby improving generalization across diverse datasets. \newline 
+
+Despite these advancements, the subjective nature of hate speech affects annotation quality, making effective aggregation of annotator disagreement necessary to ensure reliable training data~\cite{dehghan2025annotator}. In addition, model performance is susceptible to dataset imbalance and evolving linguistic patterns on social media, as discussed by Mullah and Zainon~\cite{mullah2021advances} and Gandhi et al.~\cite{gandhi2024review}. Although hybrid and ensemble approaches have demonstrated enhanced robustness in multi-class classification settings~\cite{almakhadmeh2019automatic}, practical deployment remains hindered by the disparity between technical development and real-world requirements. Furthermore, Parker and Ruths~\cite{parker2023hate} and Laaksonen et al.~\cite{laaksonen2020datafication} highlight the necessity of interpretable, context-aware systems and the importance of multi-stakeholder collaboration to address the social and ethical implications of automated hate speech detection.\newline 
+
+Recent studies introduce the concept of Social Bias Frames. This concept helps to understand how language can subtly convey harm through context and narrative cues, rather than through overtly offensive language. Sap et al.~\cite{sap2020social} describe how social biases are often communicated indirectly, revealing patterns of implicit bias across demographic groups. Neural models can identify these biases, but often struggle to explain their underlying implications. This difficulty underscores the complexity of implicit discourse. Dorn et al.~\cite{dorn2024harmful} also note that these context-dependent mechanisms pose challenges for automated detection. This highlights the need for pragmatic and context-sensitive modeling approaches.\newline 
+
+Research in multimedia political communication shows that short-form videos have a significant impact on public opinion. These videos facilitate rapid dissemination and high levels of user engagement. Studies by Yu and Wu~\cite{yu2024shortvideo} and Liu et al.~\cite{liu2023tourism} reveal that such content influences user perception through persuasive presentation and platform-driven visibility. The incorporation of artificial intelligence further enhances this effect by aiding in content recommendation and optimization~\cite{lu2021newmedia}. However, the rise of AI-generated media, especially political deepfakes, presents challenges related to misinformation and content manipulation. This has prompted the development of tracking and analysis frameworks~\cite{walker2024deepfakes}. These findings show that political communication in short videos is shaped by the interplay of algorithmic systems, user behavior, and content design. At the same time, these developments raise concerns about the reliability of information.\newline 
+
+Recent advances in large language models and contextual embeddings have significantly enhanced discourse analysis. Transformer-based frameworks, such as RoBERTa (Liu et al.), generate contextualized representations that go beyond mere lexical patterns. These models capture semantic relationships~\cite{liu2019roberta}. They have shown impressive performance in tasks such as sentiment classification and offensive-language detection. In the realm of Bangla language processing, Hoq et al.~\cite{hoq2021sentiment} utilized deep learning methods for sentiment analysis of Bangla text. They achieved classification accuracies over 90\% on benchmark datasets. Additionally, modern automatic speech recognition systems like Whisper, developed by Radford et al., show strong transcription performance across multilingual speech datasets. This performance facilitates the reliable extraction of textual information from spoken media~\cite{radford2022whisper}. Subsequent research has also validated Whisper's effectiveness for low-resource languages, including Bangla~\cite{whisper2025adaptability}.\newline 
+
+Despite these advancements, several challenges remain. Many current approaches treat sentiment analysis, abusive content detection, and topic modeling as separate tasks. However, these tasks capture complementary aspects of discourse behavior~\cite{dicouse2025sentiment, jelodar2019lda}. Most research still focuses on written text and high-resource languages, leaving Bangla spoken political discourse underexplored. Existing Bangla NLP research has mainly addressed sentiment classification of written text. It has not focused on assessing semantic risk in multimedia political content~\cite{hoq2021sentiment}. Few studies have investigated narrative-level discourse extracted from Bangladeshi political talk-show video clips. Research rarely uses an integrated computational framework that combines speech transcription, semantic representation, and contextual analysis. \newline 
+
+{\color{blue}
+Prototype learning, as used here, differs from the supervised classifiers above in one decisive respect: the class representations are fixed before any labelled segment is seen. In prototypical classification generally, a class is represented by a prototype vector and a new example is labelled by its nearest prototype; the prototypes are usually the mean of labelled examples of that class. Here the prototypes are instead the means of author-written anchor sentences (Section~3.6), so no labelled segment is spent on constructing them and the method can be applied with as few as 200 labelled segments. That is also its weakness, and the present revision documents it: when the anchor sentences for different classes are semantically close, the prototypes are near-identical (Section~5.6; mean cosine similarities 0.79--0.81 to all three prototypes), and nearest-prototype assignment performs below a majority baseline. Supervised classifiers trained on the same labelled data — for example the TF--IDF logistic-regression baseline in Section~5.6, and a logistic regression on the three prototype similarities, which reaches 0.58 accuracy on the test set — outperform the fixed prototypes, because they learn how to weight the small differences between similarities. The contribution of this work relative to the hate-speech, prototype-learning and Bangla NLP literatures is therefore not a higher accuracy: it is a fully specified, reproducible prototype-scoring pipeline for spoken Bangla political discourse, an audit of where it fails, and the prototype-training ablation (Section~5.6), which raises test accuracy from 0.28 to 0.53 and thereby tests — and in this case confirms — the standard remedy for that failure. No previous study, to our knowledge, applies prototype-based semantic risk scoring to Bangla political talk-show video, and none reports the failure mode of anchor-mean prototypes in this setting.
+}
+
+% {\color{blue} REFERENCE CORRECTED — the entry cited in the text as Üveges et al.\
+% on sentiment (cite key first2023Compare) was listed in the bibliography as
+% Lee et al.\ (2023), a MOSFET paper. It has been corrected in
+% wileyNJD-Chicago.bib to Üveges \& Ring (2023), ``HunEmBERT: a fine-tuned
+% BERT-model for classifying sentiment and emotion in political
+% communication'', IEEE Access, vol.~11, pp.~60267--60278,
+% doi:10.1109/ACCESS.2023.3285536. The authors should still re-check every
+% reference before resubmission. See response letter, Minor Comment 5.}
+
+To address these gaps, this research aims to fill the existing voids by introducing a prototype learning framework enhanced with an LLM for analyzing Bangla political talk-show video reels. The suggested method combines automatic speech recognition, semantic embeddings, and prototype-based scoring to assess discourse across various analytical dimensions. By simultaneously examining semantic risk, sentiment polarity, and topical context, the framework provides a structured, interpretable approach to analyzing narrative segments derived from Bangla political talk-show videos.
+
+\section{Materials and Methods}
+\label{method}
+
+This section presents the methodological framework developed for analyzing Bangla short-form political video content. The proposed system integrates multimedia processing, speech recognition, and large-language-model–based semantic analysis to evaluate discourse in political talk-show videos. The framework converts raw video data into structured textual representations and performs multi-dimensional analysis to estimate semantic risk, sentiment polarity, and thematic context.\newline 
+
+The methodology is organized as a sequential processing pipeline. The workflow begins with video acquisition and audio preprocessing, followed by language identification and speech transcription. The resulting transcripts undergo text preprocessing and dataset construction before being analyzed using an LLM-enhanced prototype learning framework. This pipeline ensures consistent processing from raw multimedia input to interpretable analytical outputs. The overall system architecture is illustrated in Figure~\ref{fig:method}.
+
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{Figure_31.png}
+    \caption{Overall workflow of the proposed semantic risk analysis framework.}
+    \label{fig:method}
+\end{figure*}
+
+\subsection{Framework Design Principles}
+The proposed system provides an end-to-end framework for automated analysis and risk scoring of Bangla political talk-show video content. The framework integrates multimedia preprocessing, automatic speech recognition (ASR), and LLM-based semantic analysis to address challenges in low-resource languages and informal conversational discourse. The pipeline begins with raw video data collected from political talk shows and discussion programs. These videos may differ in format, audio quality, and subtitle availability. Each video is processed using a multimedia decoding framework to separate the audio stream from the video container. The extracted audio is then standardized into a mono-channel waveform with a fixed sampling rate to ensure compatibility with speech recognition models.\newline 
+
+{\color{blue} In the implementation used for the results in this paper, subtitle tracks were not used: transcription always ran the ASR model described in Section~3.4, and the language-detection step of Section~3.2 is described here as part of the pipeline design. The shared code contains no LangDetect implementation and no subtitle branch; both are listed as design-only components in the Reproducibility Appendix (Appendix~\ref{app:reproducibility}), so that the description in this section is not mistaken for implemented code.}
+
+\subsection{Language Detection}
+Accurate language identification is essential in the proposed framework, as subsequent stages, such as automatic speech recognition (ASR) and semantic analysis, depend on it. In this study, the LangDetect probabilistic language identification tool is employed to determine the primary language of each video transcript. LangDetect is based on a character n-gram statistical model derived from Google’s Language Detection Library~\cite{optimaize_language_detector}, supporting over 50 languages and estimating language probabilities from textual input.\newline 
+
+Within the workflow, language detection is performed after audio extraction. A representative text sample is obtained either from available subtitles or from a short ASR-generated segment. This sample is processed by the LangDetect model to produce a language label along with a confidence score. When the confidence score falls below a predefined threshold, a larger text sample is generated to improve prediction reliability, as illustrated in Figure~\ref{fig:languageDetection}. The complete language detection procedure is summarized in Algorithm~\ref{alg:langdetect}.
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{Figure_32.png}
+    \caption{Multilingual detection procedure.}
+    \label{fig:languageDetection}
+\end{figure*}
+
+
+\begin{algorithm}[t]
+	\caption{Language Detection Using LangDetect}
+	\label{alg:langdetect}
+	\footnotesize
+	\begin{algorithmic}[1]
+		\Require video\_file
+		\Ensure detected\_language, confidence\_score
+		
+		\State audio $\gets$ ExtractAudio(video\_file)
+		\If{SubtitlesAvailable(video\_file)}
+		\State text\_sample $\gets$
+		\Statex \hspace{\algorithmicindent} ExtractSubtitleSample(video\_file, $N$ lines)
+		\Else
+		\State segment $\gets$
+		\Statex \hspace{\algorithmicindent} ExtractAudioSegment(audio, duration = 5--10 seconds)
+		\State text\_sample $\gets$ LightweightASR(segment)
+		\Statex \hspace{\algorithmicindent} $\triangleright$ Used only for language detection
+		\EndIf
+		
+		\State detected\_language $\gets$ LangDetect.predict(text\_sample)
+		\State confidence\_score $\gets$
+		\Statex \hspace{\algorithmicindent} LangDetect.probability(detected\_language)
+		
+		\If{confidence\_score $<$ threshold}
+		\State extended\_sample $\gets$ GenerateLargerSample(video\_file)
+		\State detected\_language $\gets$ LangDetect.predict(extended\_sample)
+		\State confidence\_score $\gets$
+		\Statex \hspace{\algorithmicindent} LangDetect.probability(detected\_language)
+		\EndIf
+		
+		\State \Return detected\_language, confidence\_score
+	\end{algorithmic}
+\end{algorithm}
+
+\subsection{Video Acquisition and Audio Preparation}
+The system processes raw video inputs collected from Bangla political talk shows, typically stored in standard multimedia formats such as MP4, MKV, or MOV. Each video is processed using the FFmpeg multimedia framework, which demultiplexes the container to separate audio and video streams. Videos that do not conform to supported formats are excluded to ensure consistency in downstream processing.\newline 
+
+The primary audio stream is extracted and converted into a standardized format suitable for automatic speech recognition. Specifically, the audio is encoded in PCM WAV format, downmixed to mono, and resampled to 16 kHz~\cite{ffmpeg}, as depicted in Figure~\ref{fig:audioPrep}. This configuration aligns with the input requirements of the Whisper ASR model and reduces variability introduced by heterogeneous recording conditions across different sources.\newline 
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{Figure_33.png}
+    \caption{FFmpeg Work Flow Diagram. }
+    \label{fig:audioPrep}
+\end{figure}
+
+
+The standardized audio files are stored for subsequent transcription and analysis. This preprocessing step ensures uniform input representation, which is critical for maintaining consistency and robustness in speech recognition and downstream semantic processing. The complete procedure for video acquisition and audio preparation is summarized in Algorithm~\ref{alg:video_audio}.
+
+
+
+\begin{algorithm}[h]
+\caption{Video Acquisition and Audio Stream Preparation}
+\label{alg:video_audio}
+\begin{algorithmic}[1]
+
+\Require $V = \{v_1, v_2, \dots, v_n\}$ (raw video files: MP4, MKV, MOV)
+\Ensure $A = \{a_1, a_2, \dots, a_n\}$ (standardized audio files)
+
+\State VIDEO\_FOLDER $\leftarrow$ directory containing video files
+\State AUDIO\_FILES $\leftarrow \emptyset$
+
+\For{each video file $v_i \in V$}
+
+    \If{format($v_i$) $\notin$ \{MP4, MKV, MOV\}}
+        \State \textbf{continue}
+    \EndIf
+
+    \State Demultiplex $v_i$ using FFmpeg into audio and video streams
+    \State audio $\gets$ SelectPrimaryAudio($v_i$)
+
+    \State audio $\leftarrow$ ConvertToPCM(audio)
+    \State audio $\leftarrow$ DownmixToMono(audio)
+    \State audio $\leftarrow$ Resample(audio, 16 kHz)
+
+    \State $a_i \leftarrow$ Save(audio)
+    \State Append $a_i$ to AUDIO\_FILES
+
+\EndFor
+
+\Return AUDIO\_FILES
+
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Speech Transcription}
+
+Speech transcription converts spoken content from video clips into structured textual representations suitable for downstream natural language processing tasks. {\color{blue} In the implementation used for the results in this paper, transcription was performed with \texttt{bangla-speech-processing/BanglaASR}, a Bangla-tuned Whisper model, not with openai/whisper-large-v2 or v3 as stated in the submitted version. No subtitle track was used in the implementation: the subtitle branch below is part of the pipeline design, and transcription always ran ASR in the shared code. The transcription quality figure reported in Section~5.1 (71.98\%) is therefore relabelled there as ASR self-consistency, not as accuracy against a reference transcript, because no gold reference transcripts exist for this dataset (Section~5.1).} \newline 
+
+When subtitle tracks are present, they are extracted using FFmpeg and converted to a unified textual format. Non-textual elements such as timestamps, styling tags, and positioning cues are removed to ensure that the resulting transcripts are clean and semantically coherent.\newline 
+
+In the absence of subtitle data, the extracted audio stream is transcribed using the Whisper automatic speech recognition model. Whisper is a Transformer-based encoder–decoder architecture trained on large-scale multilingual speech data, demonstrating strong generalization across diverse acoustic conditions and languages. The input audio is first converted into a log-Mel spectrogram, which serves as the standard acoustic representation for the model.\newline 
+
+Based on the language identification results described in Section~\ref{method}, the decoder is configured to perform language-aware transcription, enabling accurate handling of Bangla and code-mixed speech. The Whisper decoder generates transcripts in an autoregressive manner, producing both textual content and temporal alignment information.\newline 
+
+Post-processing refines the raw transcription output by correcting minor inconsistencies while preserving timestamp alignment. The final transcripts are exported in structured formats (TXT and SRT), enabling seamless integration with downstream preprocessing and analysis modules. The overall speech-to-text conversion process is illustrated in Figure~\ref{fig:whisper_pipeline}.\newline 
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=1\linewidth]{Figure_34.png}
+\caption{Speech-to-text conversion process using the Whisper model.}
+\label{fig:whisper_pipeline}
+\end{figure}
+
+This design ensures that the transcription source is consistently determined by subtitle availability, maintaining a unified processing workflow. The complete speech-to-text procedure is summarized in Algorithm~\ref{alg:whisper}.
+
+\begin{algorithm}[t]
+	\caption{Speech-to-Text Transcription Using Whisper}
+	\label{alg:whisper}
+	\footnotesize
+	\begin{algorithmic}[1]
+		
+		\Require Audio\_File (PCM WAV, mono, 16 kHz), Language\_Label
+		\Ensure Transcript\_TXT, Transcript\_SRT
+		
+		\State {\color{blue} Load BanglaASR model (\texttt{bangla-speech-processing/BanglaASR}, Bangla-tuned Whisper)}
+		\State Device $\gets$ GPU if available, else CPU
+		
+		\State Audio\_Signal $\gets$ Read(Audio\_File)
+		\State Audio\_Signal $\gets$ Normalize(Audio\_Signal)
+		\State Mel\_Spectrogram $\gets$ Compute\_LogMel(Audio\_Signal)
+		
+		\If{Language\_Label is known}
+		\State Decoder\_Language $\gets$ Language\_Label
+		\Else
+		\State Enable automatic language detection
+		\EndIf
+		
+		\State Encoded\_Features $\gets$
+		\Statex \hspace{\algorithmicindent} Whisper\_Encoder(Mel\_Spectrogram)
+		
+		\State Token\_Sequence, Timestamps $\gets$
+		\Statex \hspace{\algorithmicindent} Whisper\_Decoder(Encoded\_Features)
+		
+		\State Raw\_Text $\gets$ Decode\_Tokens(Token\_Sequence)
+		\State Clean\_Text $\gets$ Apply\_Text\_Cleaning(Raw\_Text)
+		
+		\State Time\_Aligned\_Text $\gets$
+		\Statex \hspace{\algorithmicindent} Align\_Timestamps(Clean\_Text, Timestamps)
+		
+		\State Transcript\_TXT $\gets$ Export\_Text(Time\_Aligned\_Text)
+		\State Transcript\_SRT $\gets$ Export\_Subtitle(Time\_Aligned\_Text)
+		
+		\State \Return Transcript\_TXT, Transcript\_SRT
+		
+	\end{algorithmic}
+\end{algorithm}
+
+
+
+\subsection{Dataset Construction and Processing}
+The dataset is constructed from Bangla political talk-show video clips to support segment-level discourse analysis. Video files in standard formats (MP4, MKV, MOV) are processed with FFmpeg to extract audio streams, which are then converted to mono-channel waveforms at 16 kHz to match ASR requirements. Transcription is performed using the Whisper model, producing time-aligned Bangla text suitable for downstream analysis. Along with transcripts, basic metadata such as duration, word count, and character length are computed and stored in a structured format (CSV) to facilitate efficient data handling.\newline 
+
+{\color{blue} The canonical analysis file used for the corrected results in this paper contains 1,023 segments. Other files in the shared data disagree on the segment count (992 and 1,078 rows); no file contains exactly 1,000 segments, so the figure ``1,000 video clips'' used in the submitted version is not used here. The 1,023-segment file contains 46 duplicate transcripts, which were reported but not silently dropped (Section~4.1). No date, platform, programme, or broadcast-ID column exists in any file, so no broadcast-disjoint split could be constructed; the split used here is stratified only (Section~4.2).}
+
+The transcribed data is further refined through a preprocessing pipeline that removes invalid entries and normalizes text using punctuation correction, regex-based cleaning, and dictionary-based normalization. Feature values are updated after preprocessing to maintain consistency, and transcript similarity checks are applied to ensure that semantic content is preserved. The final dataset integrates cleaned text and associated metadata, providing a reliable input for semantic risk scoring, sentiment analysis, and topic modeling. The preprocessing workflow is illustrated in Figure~\ref{fig:textProcess_method}.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=1\linewidth]{Figure_35.png}
+\caption{Text preprocessing workflow for dataset construction.}
+\label{fig:textProcess_method}
+\end{figure}
+
+
+
+\begin{algorithm}[htbp]
+	\caption{Polarity-Consistent Topic Assignment}
+	\label{alg:topic_assignment}
+	\begin{algorithmic}[1]
+		
+		\Require 
+		segment embeddings $\{E_i\}_{i=1}^{n}$; semantic labels $semantic\_label[i] \in \{\texttt{safe}, \texttt{borderline}, \texttt{harmful}\}$; sentiment labels $sentiment\_label[i] \in \{\texttt{positive}, \texttt{neutral}, \texttt{negative}\}$; negative theme set $\mathcal{T}^{-}$; neutral theme set $\mathcal{T}^{0}$; positive theme set $\mathcal{T}^{+}$; theme prototype text $P(t)$ for each theme $t$; encoder $f(\cdot)$
+		
+		\Ensure 
+		topic\_polarity[$i$], topic\_category[$i$] for all $i$
+		
+		\For{each theme $t \in (\mathcal{T}^{-} \cup \mathcal{T}^{0} \cup \mathcal{T}^{+})$}
+		\State $C_t \gets \mathrm{normalize}\!\left(f(\texttt{"query: "} \oplus P(t))\right)$
+		\EndFor
+		
+		\For{each segment $i$}
+		\If{$semantic\_label[i] = \texttt{harmful}$ \textbf{and} $sentiment\_label[i] = \texttt{negative}$}
+		\State $topic\_polarity[i] \gets \texttt{Negative\ Topic}$
+		\State $\mathcal{C}_i \gets \mathcal{T}^{-}$
+		\ElsIf{$semantic\_label[i] = \texttt{safe}$ \textbf{and} $sentiment\_label[i] = \texttt{positive}$}
+		\State $topic\_polarity[i] \gets \texttt{Positive\ Topic}$
+		\State $\mathcal{C}_i \gets \mathcal{T}^{+}$
+		\Else
+		\State $topic\_polarity[i] \gets \texttt{Neutral\ Topic}$
+		\State $\mathcal{C}_i \gets \mathcal{T}^{0}$
+		\EndIf
+		
+		\State $topic\_category[i] \gets \arg\max\limits_{t \in \mathcal{C}_i} \mathrm{dot}(E_i, C_t)$
+		\EndFor
+		
+		\Return topic\_polarity, topic\_category
+		
+	\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[t]
+\caption{Prompt-Guided Semantic Risk and Sentiment Inference (Revised)}
+\label{alg:semantic_scoring}
+\color{blue}
+\begin{algorithmic}[1]
+\Require Segments $X=\{x_i\}_{i=1}^{n}$ (\texttt{Processed\_text}); semantic anchor sets $\mathcal{A}_{\mathrm{sem}}=\{\mathcal{A}_{\mathrm{safe}},\mathcal{A}_{\mathrm{border}},\mathcal{A}_{\mathrm{harm}}\}$ with $|\mathcal{A}_{\mathrm{safe}}|=10$, $|\mathcal{A}_{\mathrm{border}}|=10$, $|\mathcal{A}_{\mathrm{harm}}|=11$; sentiment anchor sets $\mathcal{A}_{\mathrm{sent}}=\{\mathcal{A}_{\mathrm{pos}},\mathcal{A}_{\mathrm{neu}},\mathcal{A}_{\mathrm{neg}}\}$ with $|\mathcal{A}_{\mathrm{pos}}|=10$, $|\mathcal{A}_{\mathrm{neu}}|=9$, $|\mathcal{A}_{\mathrm{neg}}|=12$; encoder $f_\theta$ (\texttt{intfloat/multilingual-e5-large}); risk weights $\mathbf{w}=(w_S,w_B,w_H)=(1,5,11)$; prediction temperature $\tau_p=0.1$; development thresholds $q_1,q_2$ for $R(x_i)$ and $s_{\mathrm{low}},s_{\mathrm{high}}$ for the sentiment score, computed on the development set only and frozen before evaluation
+\Ensure $s_{ic}$, $P(c\mid x_i)$, $R(x_i)$, $\hat y_i^{\mathrm{argmax}}$, $\hat y_i^{\mathrm{pct}}$, $\text{sentiment\_score}[i]$, $\text{sentiment\_label}[i]$ for all $i$
+\Statex \textbf{Build prototypes} (renormalised anchor means, Eq.~\eqref{eq:risk_prototype_init})
+\For{each class $c\in\{\mathrm{safe},\mathrm{border},\mathrm{harm}\}$}
+    \State $\mathbf{p}_c \gets \operatorname{norm}\!\left(\frac{1}{|\mathcal{A}_c|}\sum_{a\in\mathcal{A}_c}\operatorname{norm}\!\left(f_\theta(\texttt{query:}\ \oplus\ a)\right)\right)$
+\EndFor
+\For{each sentiment class $t\in\{\mathrm{pos},\mathrm{neu},\mathrm{neg}\}$}
+    \State $\mathbf{q}_t \gets \operatorname{norm}\!\left(\frac{1}{|\mathcal{A}_t|}\sum_{a\in\mathcal{A}_t}\operatorname{norm}\!\left(f_\theta(\texttt{query:}\ \oplus\ a)\right)\right)$
+\EndFor
+\Statex \textbf{Score each segment}
+\For{each segment $x_i\in X$}
+    \State $\mathbf{e}_i \gets \operatorname{norm}\!\left(f_\theta(\texttt{passage:}\ \oplus\ x_i)\right)$ \Comment{Eq.~\eqref{eq:risk_segment_embedding}}
+    \For{each class $c\in\{\mathrm{safe},\mathrm{border},\mathrm{harm}\}$}
+        \State $s_{ic} \gets \mathbf{e}_i^\top\mathbf{p}_c$ \Comment{Eq.~\eqref{eq:risk_cosine}}
+    \EndFor
+    \State $P(c\mid x_i) \gets \exp(s_{ic}/\tau_p)\ /\ \sum_{k}\exp(s_{ik}/\tau_p)$ for all $c$ \Comment{Eq.~\eqref{eq:risk_class_prob}}
+    \State $R(x_i) \gets \sum_{c} w_c\,P(c\mid x_i)$ \Comment{Eq.~\eqref{eq:risk_weighted_score}; $R(x_i)\in[1,11]$}
+    \State $\hat y_i^{\mathrm{argmax}} \gets \arg\max_{c} P(c\mid x_i)$ \Comment{Eq.~\eqref{eq:risk_prediction}; primary rule}
+    \State $\hat y_i^{\mathrm{pct}} \gets \text{safe if } R(x_i)\le q_1,\ \text{borderline if } R(x_i)\le q_2,\ \text{else harmful}$ \Comment{sensitivity check only; $q_1,q_2$ are inputs}
+    \State $s_{i,\mathrm{pos}} \gets \mathbf{e}_i^\top\mathbf{q}_{\mathrm{pos}};\quad s_{i,\mathrm{neg}} \gets \mathbf{e}_i^\top\mathbf{q}_{\mathrm{neg}}$
+    \State $\text{sentiment\_score}[i] \gets s_{i,\mathrm{pos}}-s_{i,\mathrm{neg}}$ \Comment{difference, not product}
+    \State $\text{sentiment\_label}[i] \gets \text{negative if sentiment\_score}[i]\le s_{\mathrm{low}},\ \text{neutral if }\le s_{\mathrm{high}},\ \text{else positive}$ \Comment{$s_{\mathrm{low}},s_{\mathrm{high}}$ are inputs}
+\EndFor
+\State \Return $s_{ic}$, $P(c\mid x_i)$, $R(x_i)$, $\hat y_i^{\mathrm{argmax}}$, $\hat y_i^{\mathrm{pct}}$, $\text{sentiment\_score}$, $\text{sentiment\_label}$
+\end{algorithmic}
+\color{black}
+\end{algorithm}
+
+
+
+
+\subsection{Prototype-Based Semantic Risk Analysis}
+
+{\color{blue}
+One of the goals of this study is to propose a prototype-based semantic risk analysis framework built on multilingual embedding representations to evaluate Bangla political talk-show discourse. The design addresses three key challenges: limited annotated resources for Bangla, the informal and context-dependent nature of spoken talk-show language, and the need for interpretable semantic scoring. Instead of treating moderation as a conventional classification task, the framework models discourse at the segment level and evaluates semantic alignment using similarity-based reasoning. The overall workflow is illustrated in Figure~\ref{fig:LLM_model}.
+}
+
+Each video is segmented into short discourse units using the preceding ASR and preprocessing pipeline. Segment-level analysis is adopted because semantically sensitive or harmful expressions often appear within brief portions of conversation. {\color{blue} Segments are analysed by comparing each segment embedding with fixed, author-written anchor prototypes, capturing implicit meaning, rhetorical framing, and discourse intent beyond surface-level lexical cues.}
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=1\linewidth]{method.png}
+\caption{LLM-enhanced topic scoring of talk-show video clips.}
+\label{fig:LLM_model}
+\end{figure*}
+
+{\color{blue}
+The core representation is obtained using the pretrained multilingual embedding model \texttt{intfloat/multilingual-e5-large}, which maps each transcript segment to a dense semantic vector. This embedding captures contextual meaning, pragmatic signals, and code-mixed language patterns commonly found in Bangla talk-show discourse. No generative large language model is used to classify segments: ``LLM-enhanced'' in this work refers only to the use of this pretrained embedding encoder. In parallel, fixed anchor sentences written by the authors are used to construct semantic prototypes representing Safe, Borderline, and Harmful discourse categories. These prototypes act as reference points in the embedding space, defining category-specific semantic regions.
+}
+
+{\color{blue}
+\subsubsection{Semantic representation and prototype initialization}
+Let $\mathcal{A}_c$ denote the fixed set of anchor sentences for class $c\in\mathcal{C}=\{S,B,H\}$ (Safe, Borderline, Harmful), with $|\mathcal{A}_S|=10$, $|\mathcal{A}_B|=10$ and $|\mathcal{A}_H|=11$. The full anchor lists are provided in the repository (Appendix~\ref{app:reproducibility}). Anchors are author-written sentences, not human-labelled transcript segments; the human-labelled segments in Section~4 are used only for evaluation, never for prototype construction. Let $f_\theta$ denote the pretrained multilingual-E5 encoder. Following its passage/query input convention, the normalized segment representation is defined as
+\begin{equation}
+\mathbf{e}_i=\frac{f_\theta(\texttt{passage:}\ \oplus x_i)}{\|f_\theta(\texttt{passage:}\ \oplus x_i)\|_2},
+\label{eq:risk_segment_embedding}
+\end{equation}
+where $\oplus$ denotes text concatenation and $x_i$ is a Bangla transcript segment. For each class $c$, the prototype is the renormalized mean of the normalized anchor embeddings for that class:
+\begin{equation}
+\mathbf{p}_c=\operatorname{norm}\!\left(\frac{1}{|\mathcal{A}_c|}\sum_{a\in\mathcal{A}_c}\operatorname{norm}\!\left(f_\theta(\texttt{query:}\ \oplus a)\right)\right),
+\label{eq:risk_prototype_init}
+\end{equation}
+where $\operatorname{norm}(\mathbf{v})=\mathbf{v}/\|\mathbf{v}\|_2$ for nonzero $\mathbf{v}$. Renormalization after averaging is essential: the mean of unit vectors is in general not a unit vector, and the unrenormalized mean used in the original implementation was corrected in this revision. For the current prototype $\mathbf{p}_c$, the cosine similarity is
+\begin{equation}
+s_{ic}=\mathbf{e}_i^\top\mathbf{p}_c.
+\label{eq:risk_cosine}
+\end{equation}
+Because both $\mathbf{e}_i$ and $\mathbf{p}_c$ are unit vectors, $s_{ic}\in[-1,1]$ is a cosine similarity.
+}
+
+{\color{blue}
+\subsubsection{Penalty--reward prototype scoring}
+Semantic risk scoring is performed through a penalty--reward similarity mechanism. Each segment embedding is compared with the three class prototypes. The similarities are transformed into class probabilities using a softmax function:
+\begin{equation}
+P(c\mid x_i)=\frac{\exp(s_{ic}/\tau_p)}{\sum_{k\in\mathcal{C}}\exp(s_{ik}/\tau_p)},
+\label{eq:risk_class_prob}
+\end{equation}
+where $\tau_p=0.1$ is the prediction temperature. This value is fixed a priori and reported here; it was not tuned on the held-out evaluation set. A continuous severity-weighted score is then defined as
+\begin{equation}
+R(x_i)=\sum_{c\in\mathcal{C}}w_cP(c\mid x_i),\qquad(w_S,w_B,w_H)=(1,5,11).
+\label{eq:risk_weighted_score}
+\end{equation}
+Because the probabilities sum to one, $R(x_i)\in[1,11]$. For direct prototype classification, the predicted category is
+\begin{equation}
+\hat y_i=\arg\max_{c\in\mathcal{C}}P(c\mid x_i).
+\label{eq:risk_prediction}
+\end{equation}
+Equation~\eqref{eq:risk_prediction} is the primary decision rule evaluated in this work. Any percentile rule is reported only as a sensitivity check in Section~5.2, with thresholds computed on development data only, as described in Section~4.2. The earlier weighted sum of raw similarities, $1\cdot s_{iS}+5\cdot s_{iB}+11\cdot s_{iH}$, is no longer used, because it is inconsistent with Eqs.~\eqref{eq:risk_class_prob}--\eqref{eq:risk_prediction} and with the reported score range.
+}
+
+{\color{blue}
+The weights $(w_S,w_B,w_H)=(1,5,11)$ are a priori ordinal severity weights, not learned reward/penalty coefficients and not an empirically established ratio of harm: $1$ represents Safe, $5$ Borderline, and $11$ Harmful. The reward--penalty mechanism is the weighting itself, together with the softmax. Increasing the similarity to the correct prototype raises its probability and moves $R(x_i)$ toward that class's weight, while increasing similarity to a competing prototype moves $R(x_i)$ toward the competing weight. Formally, since $R(x_i)=\sum_c w_cP(c\mid x_i)$,
+\begin{equation}
+\frac{\partial R(x_i)}{\partial s_{ic}}=\frac{P(c\mid x_i)}{\tau_p}\bigl(w_c-R(x_i)\bigr).
+\label{eq:risk_score_derivative}
+\end{equation}
+Hence, for a segment currently scored near Safe ($R(x_i)\approx1$), increasing its Safe similarity ($w_S=1$) leaves $R(x_i)$ near $1$, whereas increasing its Harmful similarity ($w_H=11$) raises $R(x_i)$ sharply: harmful alignment is penalized $11$ times as strongly as safe alignment is rewarded, per unit of similarity, before the softmax weighting. Conversely, for a segment scored near Harmful ($R(x_i)\approx11$), increasing its Safe similarity lowers $R(x_i)$. A sensitivity analysis over the weight settings $(1,1,1)$, $(1,2,3)$, $(1,3,5)$ and $(1,5,11)$ is reported in Section~5.6; the spacing $(1,5,11)$ is retained as the a priori choice and is not selected by inspecting test performance.
+}
+
+{\color{blue}
+\subsubsection{Prototype refinement as an ablation}
+In the primary method evaluated in this work, prototypes are the fixed anchor means in Eq.~\eqref{eq:risk_prototype_init} and are not trained by gradient descent. To test whether training the prototypes adds anything beyond the anchor means, we include a single ablation in which only the three prototype vectors are trained, with the E5 encoder frozen. Prototype refinement is formulated as a supervised margin-based contrastive objective. For a segment with reference class $y_i$, the correct-class similarity $s_{iy_i}$ is encouraged to exceed the similarity $s_{ic}$ of each competing class $c\ne y_i$:
+\begin{equation}
+\mathcal{L}_{\mathrm{PR}}=\frac{1}{N}\sum_{i=1}^{N}\log\!\left[1+\sum_{\substack{c\in\mathcal{C}\\c\ne y_i}}\exp\!\left(\frac{s_{ic}-s_{iy_i}+m}{\tau}\right)\right],
+\label{eq:risk_pr_loss}
+\end{equation}
+where $m=0.10$ is the target similarity margin and $\tau=0.10$ is the temperature. Increasing similarity to the correct prototype reduces the loss, whereas increasing similarity to a competing prototype raises it. Prototypes are initialized from Eq.~\eqref{eq:risk_prototype_init} and optimized with Adam (learning rate $0.005$, $100$ epochs, full-batch on the development set). Training uses development labels only; the held-out evaluation set is never used for training or for threshold selection. Untrained (anchor-mean) versus trained prototypes are compared on the same test split in Section~5.6.
+}
+
+{\color{blue}
+\subsubsection{Illustration of the reward--penalty mechanism}
+Consider an illustrative Safe segment whose similarities to the Safe, Borderline, and Harmful prototypes are $(0.80,0.40,0.20)$. With $\tau_p=0.1$, Eq.~\eqref{eq:risk_class_prob} gives probabilities $(0.980,0.018,0.002)$, hence $R(x_i)=1\times0.980+5\times0.018+11\times0.002\approx1.10$ and $\hat y_i=\text{Safe}$ by Eq.~\eqref{eq:risk_prediction}$. If the correct-class similarity increases to $0.90$ while competing similarities decrease to $0.30$ and $0.10$, respectively, the probabilities become $(0.997,0.002,0.000)$ and $R(x_i)\approx1.01$: alignment with the correct prototype is rewarded by a higher correct-class probability and a score moved toward the Safe weight of $1$. The same change lowers the margin objective in Eq.~\eqref{eq:risk_pr_loss} with $m=0.10$ and $\tau=0.10$: the per-example loss falls from $\log(1+e^{-3.0}+e^{-5.0})\approx0.055$ to $\log(1+e^{-5.0}+e^{-7.0})\approx0.008$. Thus, increasing alignment with the correct prototype and reducing competing-class alignment lowers the objective and moves the severity score toward the correct class. These numbers illustrate the mathematical behavior of Eqs.~\eqref{eq:risk_class_prob}--\eqref{eq:risk_pr_loss}; they are not measured experimental results.
+}
+
+{\color{blue}
+The prototype-learning procedure and risk-score computation in this section are implemented consistently in Algorithm~\ref{alg:semantic_scoring}, which uses the fixed anchor prototypes, Eq.~\eqref{eq:risk_class_prob} for probabilities, Eq.~\eqref{eq:risk_weighted_score} for the continuous score, and Eq.~\eqref{eq:risk_prediction} as the primary decision rule.
+}
+
+In addition to semantic risk, sentiment polarity is estimated using a similar prototype-based approach with positive, neutral, and negative anchors. {\color{blue} The sentiment score is the difference of similarities, $\text{sentiment\_score}=s_{\text{pos}}-s_{\text{neg}}$, not their product. Sentiment thresholds are computed on the development set only ($s_{\mathrm{low}}=-0.00792$, $s_{\mathrm{high}}=0.00115$) and frozen before evaluation, as described in Section~4.2.} Topic-level interpretation is further incorporated through polarity-consistent theme assignment, where each segment is mapped to a predefined topic category based on its semantic and sentiment labels, as shown in Algorithm~\ref{alg:topic_assignment}. This multi-dimensional design allows the framework to capture complementary aspects of discourse, including contextual risk, emotional tone, and thematic structure.
+
+\section{Experiment}
+\label{experiment}
+This section describes the dataset construction procedure, experimental environment, and evaluation methodology used to assess the proposed prototype-based semantic risk framework. The evaluation focuses on three analytical dimensions: semantic risk assessment, sentiment polarity classification, and topic-aware discourse analysis. These dimensions correspond directly to the objectives of the proposed framework, which aims to provide an interpretable analysis of Bangla political talk-show discourse.\newline 
+
+{\color{blue} Unlike the submitted version, the evaluation in this revision is based on a single frozen scoring rule (Section~3.6, Algorithm~\ref{alg:semantic_scoring}), a stratified development/test split of the human-labelled segments, and two baselines on the same test set (Section~4.2). The submitted version computed thresholds on all rows including the evaluation set and evaluated on the first 200 rows in file order; those choices are corrected here and their cost is quantified in Section~5.6.}
+
+\subsection{Dataset Collection}
+
+The dataset used in this study consists of short video segments extracted from Bangladeshi political talk-show programs. These segments were collected from widely used social media platforms, including Facebook, YouTube, TikTok, and Instagram, where short-form clips derived from talk-show broadcasts are frequently shared. Such clips typically emphasize controversial statements, argumentative exchanges, and emotionally charged discussions, making them a suitable source for analyzing context-dependent political discourse. {\color{blue} Figure~\ref{fig:dataset_examples} in the submitted version is captioned ``among 1000 video clips''; no file in the shared data contains exactly 1,000 segments, and the caption is corrected here to the canonical file size of 1,023 segments (Table~\ref{tab:dataset_summary}).}\newline 
+
+\begin{figure*}[h]
+\centering
+\includegraphics[width=0.9\textwidth]{Figure 4.1.png}
+\caption{Representative samples of political talk-show segments collected for dataset construction.}
+\label{fig:dataset_examples}
+\end{figure*}
+
+The collected videos are processed to obtain structured speech data through audio extraction and transcription. Audio streams are isolated using FFmpeg and converted into standardized WAV format for compatibility with automatic speech recognition. Transcriptions are generated using the Whisper model, producing both plain-text and time-aligned subtitle outputs. The dataset is then organized into segment-level units, where each segment is associated with transcript text and derived attributes, including duration, word count, semantic risk score, sentiment polarity, and topic category. This structured representation enables integrated analysis of linguistic content and model-generated interpretations within a unified experimental framework.
+
+{\color{blue}
+\begin{table}[t]
+\centering
+\caption{Dataset summary (corrected). The canonical analysis file is the 1,023-segment file; the other files in the shared data are listed so that the disagreement in segment counts is visible rather than hidden.}
+\label{tab:dataset_summary}
+\begin{tabular}{ll}
+\toprule
+Item & Value \\
+\midrule
+Canonical analysis file & 1,023 segments \\
+Other files in the shared data & 992 and 1,078 segments (no file has exactly 1,000) \\
+Duplicate transcripts in the canonical file & 46 (reported, not silently dropped) \\
+Human-labelled semantic risk segments & 200 (Safe 63, Borderline 97, Harmful 40) \\
+Human-labelled sentiment segments & 100 (Positive 38, Neutral 35, Negative 27) \\
+Collection dates & Not documented in the shared data --- see below \\
+Source programmes / channels & Not documented in the shared data --- see below \\
+Broadcast identifier & None exists in any file \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection*{Dataset limitations and author-supplied information still required}
+The dataset description in the submitted version could not be verified against the shared files, and the following facts are stated here as limitations rather than as claims. The shared files contain no column for collection date, platform, programme, channel, or broadcast identifier, so the distribution of segments across sources and time cannot be reported from the data, and no broadcast-disjoint split could be constructed (see Section~4.2). Filename hints only suggest that the clips were circulated mainly on Facebook (488 filenames contain ``facebook'', 457 begin ``Video '', 1 mentions YouTube and 3 mention TikTok), which is not a source distribution and is not presented as one. The clips are selectively circulated talk-show excerpts, so they overrepresent controversial or high-engagement moments relative to full broadcasts; this selection bias is a limitation of the dataset, not a property of the method. The human-labelled evaluation set is the first 200 rows of the canonical file in file order, not a random sample: no sampling code, seed, or random-selection step exists in the shared code, and the phrase ``randomly selected'' used in the submitted version has been removed throughout this paper.
+
+The dataset comprises 1,023 short video segments extracted from Bangladeshi political talk-show programmes, collected from short-form video circulated on Facebook, YouTube, TikTok and Instagram Reels. Full talk-show episodes, which often span several hours, were excluded; the study deliberately focuses on short clips, because such clips are widely circulated, are frequently selected and edited to emphasise controversial, emotionally charged or polarising statements, and are therefore particularly relevant to semantic risk assessment, while full episodes are impractical to transcribe and analyse at scale. Clips in MP4, MKV and MOV formats were included; audio was extracted with FFmpeg and standardised to mono WAV at 16 kHz. Empty entries, missing transcripts and invalid rows were removed during preprocessing, and transcripts were normalised by punctuation correction, regex-based cleaning and dictionary-based word normalisation. No programme, channel, broadcast identifier or collection date is recorded in the shared files, so a source distribution by programme, channel, platform or time cannot be reported from the data and no broadcast-disjoint split could be constructed; this is a limitation of the dataset. The 46 duplicate transcripts present in the canonical 1,023-row file were retained as separate segments, because all reported results are computed on that file; deduplication and its effect on the results are left for future work. The dataset is available from the corresponding author on reasonable request, subject to the copyright and terms of the platforms from which the clips were circulated.
+}
+
+\subsection{Experimental Setup}
+This section describes the computational environment used to implement and evaluate the proposed LLM-enhanced penalty–reward prototype learning framework introduced in Section~\ref{method}. The experimental pipeline follows the methodology defined earlier, including audio preprocessing, speech transcription, embedding generation, and prototype-based semantic analysis.\newline 
+
+{\color{blue}
+All corrected results in this paper were produced by a single frozen scoring script (Section~3.6, Algorithm~\ref{alg:semantic_scoring}) applied to the canonical 1,023-segment file. Text segments and anchors were encoded with the pretrained \texttt{intfloat/multilingual-e5-large} encoder via SentenceTransformer, with \texttt{passage:} prefixes for segments and \texttt{query:} prefixes for anchors, and all embeddings were L2-normalised. Prototypes are the renormalised means of the fixed anchor embeddings (Safe 10, Borderline 10, Harmful 11; sentiment Positive 10, Neutral 9, Negative 12; full lists in the repository, Appendix~\ref{app:reproducibility}). The scoring rule is $R(x_i)=\sum_c w_c P(c\mid x_i)$ with weights $(w_S,w_B,w_H)=(1,5,11)$ and prediction temperature $\tau_p=0.1$, so $R(x_i)\in[1,11]$; the primary decision rule is $\hat y_i=\arg\max_c P(c\mid x_i)$.
+
+The 200 human-labelled segments were split once into a development set ($n=100$) and a test set ($n=100$) by stratified random sampling with seed 42 (Safe 31, Borderline 49, Harmful 20 in the test set). All thresholds were computed on the development set only and frozen before the test set was touched: semantic thresholds $q_1=5.50$ (35th percentile of $R$) and $q_2=5.65$ (75th percentile of $R$), and sentiment thresholds $s_{\mathrm{low}}=-0.00792$ (30th percentile) and $s_{\mathrm{high}}=0.00115$ (70th percentile). The percentile rule using $q_1,q_2$ is reported only as a sensitivity check; it is not the primary rule. Two baselines are evaluated on the same test set: a majority-class baseline (accuracy 0.49) and a TF--IDF logistic-regression baseline trained on the development set (accuracy 0.52, macro-F1 0.41). No broadcast-disjoint split was possible, because no broadcast identifier exists in the data; the stratified split used here is therefore not leakage-free with respect to broadcasts, and this is stated as a limitation (Sections~4.1 and 5.6). Transcription used \texttt{bangla-speech-processing/BanglaASR} (Section~3.4). Fixed random seeds and consistent model configurations were used throughout; the full settings are listed in the Reproducibility Appendix (Appendix~\ref{app:reproducibility}).
+}
+
+Audio processing was performed using FFmpeg~\cite{ffmpeg} to extract and standardize audio streams into WAV format (mono, 16 kHz), consistent with the requirements described in Section 3. Speech transcription was conducted using the Whisper ASR model~\cite{radford2022whisper}, with GPU acceleration used when available to improve processing efficiency. The resulting transcripts served as input for downstream semantic analysis.\newline 
+
+Text segments were encoded using the pretrained multilingual-e5-large (E5) embedding model~\cite{intfloat_e5}, as defined in Section~\ref{method}. The encoder generated normalized semantic representations for each segment, enabling similarity-based comparison with class prototypes. These embeddings were stored and reused across experiments to ensure consistency in semantic scoring.\newline 
+
+{\color{blue} Semantic risk and sentiment polarity were computed using the frozen prototype-based scoring mechanism described in Algorithm~\ref{alg:semantic_scoring} and Section~3.6: the continuous score is $R(x_i)$ in $[1,11]$, the primary label is $\arg\max_c P(c\mid x_i)$, and the sentiment score is the difference $s_{\mathrm{pos}}-s_{\mathrm{neg}}$. Thresholds were computed on the development set only, as stated above; the distribution-based thresholds of the submitted version, computed on all 1,023 rows, are not used.}
+
+Topic categorization was performed using the polarity-consistent assignment strategy defined in Algorithm~\ref{alg:topic_assignment}. Topic polarity was determined by combining semantic and sentiment labels, and topic categories were assigned through similarity-based matching with predefined theme representations.\newline 
+
+All outputs, including embeddings, semantic scores, sentiment scores, and topic assignments, were stored in structured CSV format for systematic analysis. Fixed random seeds and consistent model configurations were used to ensure reproducibility across experimental runs. Visualization results were generated using standard plotting libraries with publication-ready settings.
+
+\section{Results and Discussion}
+\label{resultanalysis}
+This section presents the experimental results obtained from applying the proposed LLM-enhanced prototype learning framework to the constructed dataset. The analysis focuses on three primary outputs: semantic risk scores, sentiment polarity scores, and topic-level discourse patterns.
+
+{\color{blue} All results in this section are the corrected results from the frozen scoring rule of Section~3.6, evaluated on the development/test split of Section~4.2. Figures 4.7--4.12, 4.15 and the confusion matrix are regenerated from the rescored data and replace the submitted versions, which were drawn from the old weighted-sum scores; their captions state the new score definition. Figures 4.2--4.6 and 4.13--4.14, which describe the raw dataset and topic frequencies, are unchanged from the submitted version.}
+
+\subsection{Exploratory Data Analysis of the Dataset}
+An exploratory analysis was conducted on the finalized dataset to examine its structural and linguistic characteristics and to validate its suitability for semantic risk, sentiment, and topic-based analysis. The dataset consists of segment-level Bangla talk-show speech units, each associated with a transcript and model-derived attributes. The word cloud in Figure~\ref{fig:wordcloud} highlights frequently occurring Bengali terms, indicating that the dataset captures dominant themes in political discourse, such as governance, conflict, and public opinion. This confirms that the dataset reflects realistic narrative patterns found in Bangladeshi talk-show discussions.\newline 
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{Figure 4.2.png}
+    \caption{Word cloud of frequently occurring terms in the dataset.}
+    \label{fig:wordcloud}
+\end{figure}
+
+The dataset exhibits variability in both temporal and textual dimensions. Figure~\ref{fig:duration} illustrates that most segments are concentrated within shorter durations, with only a limited number of longer segments, reflecting the characteristics of short-form video content. This observation is further supported by Figure~\ref{fig:wordcount}, where word count distributions are clustered around moderate lengths, indicating that segments are concise while still retaining meaningful semantic content.\newline 
+
+{\color{blue} The transcription-quality figure reported in the submitted version as ``accuracy 71.98\%'' is relabelled here, because it is not accuracy against a reference transcript. The value 71.98\% is the mean SequenceMatcher self-consistency between two ASR passes (greedy decoding versus temperature 0.3) on the same audio, computed with the BanglaASR model (Section~3.4); recomputed on the canonical 1,023-segment file it is 72.24\%. No gold reference transcripts exist for this dataset — the Teacher WER and Reference WER columns in the shared data contain no values — so no true word error rate can be reported, and no transcription accuracy against a reference can be claimed. The 71.98\% (72.24\% recomputed) therefore measures how much the two ASR passes agree with each other, not how correct either pass is, and it should not be read as evidence that the transcripts are 72\% correct. The effect of transcription errors on downstream scoring is not quantified in this paper and is stated as a limitation (Section~5.8). The definition previously given in the submitted version — the ratio of words in a human-verified reference transcript to incorrectly transcribed words — does not describe how the number was computed and has been removed.}
+
+Qualitative comparisons provided in Table~\ref{tab:transcript_comparison} further demonstrate that transcription discrepancies are generally minor and do not significantly affect the overall semantic interpretation of the content. {\color{blue} The accuracy values in Table~\ref{tab:transcript_comparison} (90\%, 82\%, 70\%) are reproduced from the submitted version, but no source file for them was located in the shared data, so they cannot be verified and should not be read as verified measurements.}
+
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{Figure 4.3.png}
+    \caption{Distribution of video segment durations.}
+    \label{fig:duration}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{Figure 4.4.png}
+    \caption{Distribution of segment word counts.}
+    \label{fig:wordcount}
+\end{figure}
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{Figure 4.5.png}
+    \caption{{\color{blue} ASR self-consistency across video segments (mean SequenceMatcher agreement between two ASR passes, 72.24\% on the canonical file). This is not accuracy against a reference transcript; see text.}}
+    \label{fig:accuracy}
+\end{figure}
+
+
+\begin{table*}[t]
+	\caption{Comparison Between Generated and Human-Verified Transcripts (with English Translation)}
+	\label{tab:transcript_comparison}
+	\footnotesize
+	\renewcommand{\arraystretch}{1.2}
+	\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X c}
+		\toprule
+		\textbf{Generated Transcript (Bangla + English)} &
+		\textbf{Human-Verified Transcript (Bangla + English)} &
+		\textbf{Estimated Accuracy (\%)} \\
+		\midrule
+		
+		{\bengalifont আমি একমাত্র \textbf{উদ্স্থাপক} \textbf{যাকা} আওয়ামীলীগেও ব্যান্ড করেছিলো, বিএনপি ও ব্যান্ড করেছিলো। এবং দুইটা দলই আমাকে টেলিভিশনের \textbf{ডুক্তি} জিত না কিছু কিছু \textbf{দিন্ডের} জন্য।}
+		
+		(English: I am the only presenter whom both Awami League and BNP had banned, and both parties restricted my television appearances for some time.)
+		&
+		{\bengalifont আমি একমাত্র উদ্স্থাপক যাকে আওয়ামী লীগও ব্যান করেছিল, বিএনপিও ব্যান করেছিল। এবং দুইটি দলই আমাকে টেলিভিশনে দেখতে দেয়নি কিছু কিছু দিনের জন্য।}
+		
+		(English: I am the only presenter whom both Awami League and BNP banned, and both parties restricted my television appearances for some time.)
+		&
+		90\% \\
+		
+		\addlinespace
+		
+		{\bengalifont গত পাঁচ দিনের মধ্যে সারা দেশে কি এমন সংঘাত সহিংসতা হয়েছে যে যশোর কুষ্টিয়া নারাঙ্গঞ্জ চট্টগ্রামের \textbf{চৌধিম} মামলায় বিএনপির তিনশ তেইশজন লিডিং নেতা যারা \textbf{তাদেরকা} \textbf{আশ্বারম্লা} কি \textbf{নাশ্বকতা} কি এরকম সহিংসতা হয়েছে}
+		
+		(English: In the past five days, has there been such violence nationwide involving multiple regions and political leaders?)
+		&
+		{\bengalifont গত পাঁচ দিনের মধ্যে সারা দেশে কি এমন সংঘাত সহিংসতা হয়েছে যে যশোর, কুষ্টিয়া, নারায়ণগঞ্জ ও চট্টগ্রামের মামলায় বিএনপির তিনশ তেইশজন নেতার বিরুদ্ধে নাশকতার অভিযোগ আনা হয়েছে?}
+		
+		(English: In the past five days, has there been such violence nationwide that 323 BNP leaders were accused of sabotage in multiple regions?)
+		&
+		82\% \\
+		
+		\addlinespace
+		
+		{\bengalifont জামাতকে প্রভাবশালী দেখা যাচ্ছে, নেচেরালি, আপনি \textbf{জামাটকে} প্রভাবশালী দেখা যাচ্ছে, নেচের সিরিয়ালি \textbf{আপনের} ডাকসু, যাকসু, রাকসু, এটার \textbf{মানুত্রে} \textbf{টাল} ছাত্র সমাজ্যের একটিটার পরেয়ে এখন অতীতে \textbf{ছিদিন} \textbf{আগ্জ} \textbf{আপজন্সি} যেকে প্রশাসনের \textbf{বিচ্বাপ} দলে}
+		
+		(English: Jamaat appears to be gaining influence across student organizations and administrative structures.)
+		&
+		{\bengalifont জামাতকে প্রভাবশালী দেখা যাচ্ছে। ন্যাচারালি, আপনি দেখছেন ডাকসু, জাকসু, রাকসু প্রভৃতি ছাত্র সংগঠনের মাধ্যমে তারা প্রভাব বিস্তার করছে, যা অতীতের তুলনায় বর্তমানে প্রশাসনিক ক্ষেত্রেও প্রতিফলিত হচ্ছে।}
+		
+		(English: Jamaat appears influential, particularly through student organizations, and this influence is also reflected in administrative sectors.)
+		&
+		70\% \\
+		
+		\bottomrule
+	\end{tabularx}
+\end{table*}
+
+The preprocessing stage preserves the dataset's structural integrity. As shown in Figure~\ref{fig:preprocess}, the distributions of original and corrected transcripts are closely aligned, indicating that text normalization improves readability without distorting content characteristics. This exploratory analysis confirms that the dataset maintains realistic variation in segment length, linguistic content, and transcription quality, providing a suitable foundation for evaluating semantic risk, sentiment polarity, and topic-level discourse patterns.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=1\linewidth]{Figure 4.6.png}
+    \caption{Comparison of word count distributions before and after preprocessing.}
+    \label{fig:preprocess}
+\end{figure}
+
+
+\subsection{Semantic Risk Analysis}
+{\color{blue} Semantic risk scores are generated using the frozen prototype-based scoring mechanism described in Section~3.6. Each transcript segment receives a continuous score $R(x_i)\in[1,11]$ and a primary label $\hat y_i=\arg\max_c P(c\mid x_i)$. The percentile rule, using development-set thresholds $q_1=5.50$ and $q_2=5.65$, is reported only as a sensitivity check in Section~5.6. \newline 
+
+\begin{figure}
+	    \centering
+	\includegraphics[width=1\linewidth]{figures/Figure_4.7.png}
+	\caption{Distribution of the continuous risk score $R(x_i)$ by human-labelled category (n = 200). The three distributions overlap almost completely; the means differ by less than 0.04 (Table~\ref{tab:semantic_avg}).}
+	\label{fig:semanticScore}
+\end{figure}
+
+Figure~\ref{fig:semanticScore} shows the distribution of the corrected risk score $R(x_i)$ across the three human-labelled categories. Contrary to the submitted version, there is no clear ordinal separation among the classes: the boxes overlap almost completely, and Harmful segments do not occupy a higher score range than Safe segments. The scoring mechanism therefore does not preserve a spectrum of risk intensity in the corrected run; it compresses almost all segments into the narrow interval $R\in[5.16,6.08]$ (overall mean 5.57, SD 0.14). The reason is given in Section~5.6: the three prototypes are near-identical in embedding space (mean cosine similarities 0.79--0.81 to all three prototypes), so the softmax probabilities are near-uniform and $R(x_i)$ is near 5.5 whatever the human label is. \newline 
+
+\begin{figure}
+	\centering
+	\includegraphics[width=1\linewidth]{figures/Figure_4.8.png}
+	\caption{Distribution of predicted semantic labels, argmax rule (n = 1,023). Safe 738, Harmful 184, Borderline 101.}
+	\label{fig:semanticLebel}
+\end{figure}
+
+The distribution of predicted semantic labels across the dataset is shown in Figure~\ref{fig:semanticLebel}. Under the corrected argmax rule, Safe is by far the largest predicted category (738 of 1,023 segments), followed by Harmful (184) and Borderline (101). This reverses the submitted version, in which Borderline was the largest category (409 of 1,023 under the old percentile rule on the old scores). The change is a consequence of the corrected scoring rule, not of the data: the argmax rule assigns most segments to Safe because the Safe similarity is, on average, marginally the largest (Section~5.6). The pattern should not be read as evidence about the true prevalence of harmful discourse in talk shows; the test-set results in Section~5.6 show that the argmax rule is a poor classifier of the human labels. \newline 
+
+Average risk scores for each human-labelled category are summarized in Table~\ref{tab:semantic_avg}. The mean values do not increase monotonically in any meaningful sense (Safe = 5.54, Borderline = 5.58, Harmful = 5.54): the three means differ by less than 0.04, which is smaller than the within-category standard deviation (0.13--0.16). The corrected scoring mechanism therefore does not produce ordering aligned with the intended semantic risk hierarchy. This is reported here as a finding, not as a success, and it is the motivation for the prototype-training ablation in Section~5.6. \newline 
+
+\begin{table}[h]
+	\centering
+	\caption{{\color{blue} Mean continuous risk score $R(x_i)$ by human-labelled category (n = 200).}}
+	\label{tab:semantic_avg}
+	\textcolor{blue}{
+	\begin{tabular}{lccccc}
+		\toprule
+		Human label & $n$ & Mean $R$ & SD & Min & Max \\
+		\midrule
+		Safe & 63 & 5.54 & 0.16 & 5.19 & 5.82 \\
+		Borderline & 97 & 5.58 & 0.14 & 5.25 & 6.08 \\
+		Harmful & 40 & 5.54 & 0.13 & 5.30 & 5.79 \\
+		\midrule
+		All 1,023 segments & 1,023 & 5.57 & 0.14 & 5.16 & 6.08 \\
+		\bottomrule
+	\end{tabular}
+	}
+\end{table}
+
+Further insight into the interaction between semantic risk and sentiment polarity is provided by the density visualization in Figure~\ref{fig:semanticDsensity}. The violin plots show the distribution of semantic scores conditioned on sentiment labels (Negative, Neutral, Positive). The distributions exhibit substantial overlap across sentiment categories, indicating that segments with different emotional tones can still share similar semantic risk levels. This observation suggests that semantic risk cannot be inferred directly from sentiment polarity alone, motivating the separation of semantic and sentiment scoring components in the proposed framework. 
+
+\begin{figure}
+	\centering
+	\includegraphics[width=1\linewidth]{figures/Figure_4.9.png}
+	\caption{{\color{blue} Density of the risk score $R(x_i)$ by sentiment label (n = 1,023; sentiment labels from the development-set thresholds of Section~4.2). The three densities overlap almost completely, as in Figure~\ref{fig:semanticScore}.}}
+	\label{fig:semanticDsensity}
+\end{figure}
+}
+
+\subsection{Sentiment Polarity Analysis}
+Sentiment analysis assigns each transcript segment a continuous sentiment score representing the degree of positive or negative emotional tone. These scores are subsequently mapped into three categorical sentiment labels: Negative, Neutral, and Positive. {\color{blue} The sentiment score is the difference $s_{\mathrm{pos}}-s_{\mathrm{neg}}$ (Section~3.6), not the product stated in the submitted version of Algorithm~5, and the thresholds are the development-set values $s_{\mathrm{low}}=-0.00792$ and $s_{\mathrm{high}}=0.00115$ (Section~4.2).} \newline 
+
+Figure~\ref{fig:ScoreDistributionSemantic} shows the distribution of sentiment scores across the three sentiment categories. Negative segments exhibit median values clearly below zero and display a longer lower tail, with extreme values approaching approximately −0.03. These segments correspond to strongly critical or adversarial statements commonly observed in political debate. \newline 
+
+\begin{figure}
+	\centering
+	\includegraphics[width=1\linewidth]{figures/Figure_4.10.png}
+	\caption{{\color{blue} Sentiment score distribution (n = 1,023). Dashed lines are the development-set thresholds $s_{\mathrm{low}}=-0.00792$ and $s_{\mathrm{high}}=0.00115$.}}
+	\label{fig:ScoreDistributionSemantic}
+\end{figure}
+
+Neutral segments cluster tightly around values close to zero, indicating discourse that is primarily descriptive or informational with minimal emotional polarization. The relatively narrow distribution of neutral scores suggests that the neutral category captures a meaningful portion of discourse rather than functioning as a residual class. Positive segments exhibit median values above zero, with upper-range outliers ranging from approximately +0.02 to +0.025. These segments correspond to statements expressing approval, reassurance, or supportive commentary. \newline 
+
+The overall distribution of sentiment labels across the dataset is illustrated in Figure~\ref{fig:lebelDistributionSemantic}. {\color{blue} Under the corrected thresholds the counts are Neutral 396, Negative 394, and Positive 233 of 1,023 segments, so neutral and negative segments are now roughly equal and positive segments are the smallest group; the submitted version reported Neutral as the largest group with Positive and Negative in roughly comparable proportions.} \newline 
+
+\begin{figure}
+	\centering
+	\includegraphics[width=1\linewidth]{figures/Figure_4.11.png}
+	\caption{{\color{blue} Sentiment Label Distribution (n = 1,023). Positive 233, Neutral 396, Negative 394.}}
+	\label{fig:lebelDistributionSemantic}
+\end{figure}
+
+
+Average sentiment scores for each category are reported in Table~\ref{tab:sentiment_avg}. {\color{blue} The mean values are Positive = 0.00686, Neutral = $-$0.00344, Negative = $-$0.01401, computed with the fixed sentiment anchors (Positive 10, Neutral 9, Negative 12) and the difference formula. The dataset-wide average sentiment score remains close to zero, indicating that political talk-show discourse contains a mixture of supportive and critical expressions while maintaining a large proportion of neutral framing. On the 100 human-labelled sentiment segments, the corrected sentiment rule achieves accuracy 0.73 and macro-F1 0.73 (Positive P 0.85 / R 0.74 / F1 0.79; Neutral 0.64 / 0.71 / 0.68; Negative 0.71 / 0.74 / 0.73), so sentiment classification performs substantially better than semantic risk classification on the same data (Section~5.6).}
+
+\begin{table}[h]
+	\centering
+	\caption{{\color{blue} Average Sentiment Scores Across Individual Sentiment Categories (corrected anchors and difference formula).}}
+	\label{tab:sentiment_avg}
+	\textcolor{blue}{
+	\begin{tabular}{|l|c|}
+		\hline
+		\textbf{Features (Sentiment)} & \textbf{Average Score} \\ \hline
+		Positive & 0.00686 \\ \hline
+		Neutral  & -0.00344 \\ \hline
+		Negative & -0.01401 \\ \hline
+	\end{tabular}
+	}
+\end{table}
+
+\subsection{Relationship Between Sentiment and Semantic Risk}
+A central question of this study is whether sentiment polarity strongly correlates with semantic risk. If sentiment reliably indicated harmful discourse, segments with strong negative sentiment would consistently show higher semantic risk values. \newline 
+
+{\color{blue} The relationship between sentiment and semantic risk is visualized in Figure~\ref{fig:sentiSemantic}, which shows sentiment scores against the corrected risk score $R(x_i)$ for all 1,023 segments. Contrary to the submitted version, the relationship is not weak: the Pearson correlation between $R(x_i)$ and the sentiment score is $r=-0.70$ (Spearman $\rho=-0.68$), and the scatter in Figure~\ref{fig:sentiSemantic} shows a clear downward trend. Segments with more negative sentiment have systematically higher risk scores. The reason is visible in the correlation matrix of Figure~\ref{fig:heatMap}: the Safe prototype similarity correlates $r=0.94$ with the positive sentiment similarity, and the Harmful prototype similarity correlates $r=0.95$ with the negative sentiment similarity, so the semantic prototypes and the sentiment anchors are measuring largely the same thing in embedding space. Semantic risk and sentiment polarity are therefore not independent analytical dimensions in this representation, and the submitted claim that they should be treated as distinct dimensions because their correlation is weak ($-0.16$, computed on the old scores) is withdrawn. The corrected interpretation is the opposite: with anchor-mean prototypes, the risk score is strongly coupled to sentiment, which is one more reason the risk score cannot be read as a sentiment-free measure of harm.}
+
+\begin{figure}
+	\centering
+	\includegraphics[width=1\linewidth]{figures/Figure_4.12.png}
+	\caption{{\color{blue} Relationship between sentiment score and the corrected risk score $R(x_i)$ (n = 1,023; Pearson $r=-0.70$).}}
+	\label{fig:sentiSemantic}
+\end{figure}
+
+{\color{blue} Importantly, each semantic category still contains segments representing all three sentiment labels, so sentiment alone does not determine the human label. But the quantitative relationship is not weak, as the submitted version stated: higher risk scores correspond systematically with more negative sentiment ($r=-0.70$), because the risk score itself tracks sentiment in this implementation (see above). The overlap of sentiment labels within each semantic category therefore shows that sentiment does not determine the human label, not that the two scores are independent.} \newline 
+
+This pattern reflects the nature of political discourse. A negative emotional tone often reflects legitimate criticism or opposition rhetoric rather than harmful language. Conversely, semantically risky statements may be expressed in neutral or measured tone through implication, insinuation, or strategic framing. \newline 
+
+{\color{blue} The correlation heatmap presented in Figure~\ref{fig:heatMap} quantifies this relationship on the corrected scores. The correlation coefficient between the risk score $R(x_i)$ and the sentiment score is $-0.70$, a strong negative association, not the weak $-0.16$ reported in the submitted version on the old scores. The heatmap also shows that the three semantic prototype similarities correlate 0.84--0.87 with one another, confirming that the prototypes are near-identical (Section~5.6). The architectural decision to compute semantic risk and sentiment from the same embeddings therefore does not yield two independent dimensions in this implementation; separating them would require prototypes and anchors that are demonstrably distinct in embedding space, which the current anchor lists are not.}
+
+\begin{figure}
+	\centering
+	\includegraphics[width=1\linewidth]{figures/Figure_4.15.png}
+	\caption{{\color{blue} Correlation analysis of model outputs (n = 1,023). Risk score vs sentiment score: $r=-0.70$.}}
+	\label{fig:heatMap}
+\end{figure}
+
+
+\subsection{Topic Analysis}
+Topic modeling is used to identify recurring thematic structures within the dataset and to organize discourse segments into interpretable political narratives. Each segment is assigned a topic category, and topic polarity is derived through a rule-based combination of semantic and sentiment signals.\newline
+
+The frequency distribution of the most common topics is illustrated in Figure~\ref{fig:topCategory}. The results show that a small number of themes dominate the dataset. The most frequent topics include elections and voting, public reactions, ruling-party statements, party reorganization, and freedom of expression. These themes closely align with the agenda structure of Bangladeshi political talk shows and indicate that the topic extraction component captures culturally relevant political narratives.\newline 
+
+\begin{figure}
+	\centering
+	\includegraphics[width=1\linewidth]{Figure 4.13.png}
+	\caption{Top Most  Topic Category frequency.}
+	\label{fig:topCategory}
+\end{figure}
+
+
+A second tier of topics appears with moderate frequency, including discussions related to ethics and political values, political narrative style, and electoral irregularities. Less frequent topics include law-enforcement roles, political alliances, and public speeches. The distribution, therefore, reflects the diverse thematic structure of political debate while highlighting dominant narrative frames.\newline 
+
+\begin{figure}
+	\centering
+	\includegraphics[width=1\linewidth]{Figure 4.14.png}
+	\caption{Topic Polarity distribution.}
+	\label{fig:topicPolarity}
+\end{figure}
+
+Figure~\ref{fig:topicPolarity} presents the distribution of topic polarity categories. Neutral Topic represents the majority of segments, while Negative and Positive topic polarities appear less frequently. This distribution arises from the conservative polarity-assignment rule used in the framework. Topic polarity is assigned only when semantic and sentiment signals align clearly; otherwise, the topic is categorized as neutral.\newline 
+
+{\color{blue} The topic frequencies and topic-polarity distribution in Figures~\ref{fig:topCategory} and \ref{fig:topicPolarity} are reproduced from the submitted version and were not recomputed in the corrected run, because topic assignment depends on the semantic and sentiment labels, both of which changed under the corrected scoring rule. They should therefore be read as describing the submitted pipeline's topic output, not the corrected pipeline's. Recomputing topic assignment from the corrected labels is listed as future work in Section~5.8; no corrected topic numbers are claimed here.}
+
+\subsection{Quantitative Evaluation of the Proposed Framework}
+
+{\color{blue} The performance of the proposed semantic risk classification framework was evaluated on a held-out test set of 100 human-labelled talk-show segments (Safe 31, Borderline 49, Harmful 20), drawn by stratified random sampling (seed 42) from the 200 human-labelled segments; the remaining 100 segments form the development set used for thresholds (Section~4.2). The submitted version evaluated on the first 200 rows in file order, described them as ``randomly selected'', and computed thresholds on all rows including the evaluation set. All three of those choices are corrected here, and the submitted accuracy of 0.74 does not survive the correction (Section~5.6, Table~\ref{tab:accuracy_decomposition}). Human annotators finalized the labels; the annotation protocol itself is not documented in the shared data and is stated as a limitation in Section~4.1, with an author-supplied placeholder there.}
+
+After the annotation process, the model-generated semantic labels from the framework were compared against these human annotations using standard classification metrics. The main metrics were accuracy, precision, recall, and F1-score, with the macro-averaged F1-score also reported to assess balanced performance. {\color{blue} As detailed in Table~\ref{tab:semantic_results}, the framework achieves 0.28 overall accuracy and a macro F1-score of 0.22 on the test set with the primary argmax rule, and 0.35 accuracy and 0.30 macro-F1 with the percentile rule. Neither rule beats the majority baseline (0.49) or the TF--IDF logistic-regression baseline (0.52 accuracy, 0.41 macro-F1) on the same test set. Among categories, the Safe category has the highest recall (0.61) but low precision (0.28); the Borderline category has the highest precision (0.50) but low recall (0.18); the Harmful category is never correctly identified (precision, recall and F1-score all 0.00 on 20 test segments). These results show that the anchor-mean prototype method does not classify semantic risk in this dataset, and the corrected evaluation is reported as a negative result with a diagnosed cause (Section~5.6), rather than as evidence of balanced performance across categories.} \newline 
+
+
+\begin{table}[htbp]
+	\centering
+	\caption{{\color{blue} Performance of the proposed semantic risk classification framework on the held-out test set (n = 100). Primary rule is $\arg\max_c P(c\mid x_i)$; the percentile rule uses development-set thresholds $q_1=5.50$, $q_2=5.65$.}}
+	\label{tab:semantic_results}
+	\textcolor{blue}{
+	\begin{tabular}{lcccc}
+		\hline
+		\textbf{Class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-score} & \textbf{Support} \\
+		\hline
+		Safe        & 0.28 & 0.61 & 0.38 & 31 \\
+		Borderline  & 0.50 & 0.18 & 0.27 & 49 \\
+		Harmful     & 0.00 & 0.00 & 0.00 & 20 \\
+		Macro Avg   & 0.26 & 0.26 & 0.22 & 100 \\
+		\hline
+		\multicolumn{5}{c}{\textbf{Overall Accuracy (argmax) = 0.28}} \\
+		\multicolumn{5}{c}{\textbf{Overall Accuracy (percentile rule) = 0.35}} \\
+		\multicolumn{5}{c}{\textbf{Majority baseline accuracy = 0.49; TF--IDF baseline = 0.52}} \\
+		\hline
+	\end{tabular}
+	}
+\end{table}
+
+
+{\color{blue} To further contextualize these performance metrics, Figure~\ref{fig:confusionMatrix} shows the confusion matrix for the argmax rule on the test set. The main source of error is not, as the submitted version stated, confusion between Borderline and Harmful: it is that the model predicts Safe for most segments of every human-labelled class (Safe 19/31 correct, 9 predicted Harmful; Borderline 35 of 49 predicted Safe; Harmful 14 of 20 predicted Safe and none predicted Harmful). The model therefore systematically underestimates risk, preferring the Safe label when uncertain — the opposite of the submitted version's claim that it prefers a higher risk category when uncertain. This follows directly from the near-identical prototypes: the Safe similarity is on average marginally the largest, so argmax defaults to Safe (Section~5.6).}
+
+
+\begin{figure}
+	\centering
+	\includegraphics[width=1\linewidth]{figures/semanticConfusionMatrix.png}
+	
+	\caption{{\color{blue} Confusion matrix of the proposed semantic risk classification model on the held-out test set (n = 100; rows are human labels, columns are predicted labels).}}
+	\label{fig:confusionMatrix}
+\end{figure}
+
+
+\subsection{Ablation and Sensitivity Analysis}
+\label{sec:ablation}
+{\color{blue}
+\subsubsection{Why the corrected accuracy is lower: decomposition}
+The corrected accuracy (0.28) is substantially lower than the submitted value (0.74), and Table~\ref{tab:accuracy_decomposition} decomposes the change so that it is auditable rather than unexplained. Each row changes one thing. Fixing the anchor lists alone — in the submitted code missing commas merged adjacent anchor sentences, so each class prototype was built from 3 long concatenated strings instead of the intended 10, 10 and 11 sentences — costs 0.74 to 0.54. Replacing the old weighted sum of raw similarities with the new score $R\in[1,11]$ costs 0.54 to 0.38. Computing thresholds on the development set only and evaluating on a held-out test set costs 0.38 to 0.35. Using the argmax primary rule instead of the percentile rule costs 0.35 to 0.28: the percentile thresholds were tuned to the class proportions, while argmax was not. None of these corrections is a modelling choice that could be reversed to recover the old number; each one is required for the method described in Section~3.6 to match the code that produced the results.
+
+\begin{table}[t]
+\centering
+\caption{Decomposition of the change in reported accuracy from the submitted version (0.74) to the corrected version (0.28). Each row changes one thing, so the cost of each correction is visible. The corrected result is the last row.}
+\label{tab:accuracy_decomposition}
+\begin{tabular}{p{5.2cm}cc}
+\toprule
+Correction step & Accuracy & Macro-F1 \\
+\midrule
+Submitted version: collapsed anchors, thresholds on all rows, first 200 rows & 0.74 & 0.73 \\
+\quad Fix anchors only (10/10/11, renormalised prototypes) & 0.54 & 0.53 \\
+\quad + New score $R \in [1, 11]$, percentile rule, thresholds still leaked & 0.38 & 0.35 \\
+\quad + Thresholds on development set only, held-out test set & 0.35 & 0.30 \\
+\quad + Primary rule $\arg\max_c P(c \mid x_i)$ (corrected result) & 0.28 & 0.22 \\
+\midrule
+Majority baseline (same test set) & 0.49 & --- \\
+TF--IDF logistic-regression baseline (same test set) & 0.52 & 0.41 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Weight sensitivity}
+Table~\ref{tab:weight_sensitivity} reports the sensitivity of the percentile rule to the risk weights. Accuracy varies only between 0.35 and 0.38 across the weight settings $(1,1,1)$, $(1,2,3)$, $(1,3,5)$, $(1,5,11)$ and $(1,10,20)$, with macro-F1 between 0.30 and 0.35. The weights rescale $R$ but do not change the ranking, because the class probabilities are near-uniform (mean maximum probability 0.36 at $\tau_p=0.1$); the argmax rule is weight-independent and its accuracy is 0.28 for every weight setting. Changing $\tau_p$ likewise does not change the argmax predictions, because it preserves the ordering of the similarities. The choice of weights is therefore not the cause of the low accuracy, and tuning the weights cannot fix it.
+
+\begin{table}[t]
+\centering
+\caption{Sensitivity of the percentile rule to the risk weights $(w_S, w_B, w_H)$ on the test set (n = 100). Dev thresholds are recomputed for each weight set; the argmax rule is weight-independent.}
+\label{tab:weight_sensitivity}
+\begin{tabular}{lcccc}
+\toprule
+Weights $(w_S, w_B, w_H)$ & Dev $q_1$ & Dev $q_2$ & Accuracy & Macro-F1 \\
+\midrule
+(1, 1, 1) & 1.00 & 1.00 & 0.35 & 0.31 \\
+(1, 2, 3) & 1.96 & 2.00 & 0.38 & 0.35 \\
+(1, 3, 5) & 2.93 & 2.99 & 0.38 & 0.35 \\
+(1, 5, 11) & 5.50 & 5.65 & 0.35 & 0.30 \\
+(1, 10, 20) & 9.99 & 10.29 & 0.38 & 0.35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsubsection{Why the prototypes do not separate the classes}
+The proximate cause of the low accuracy is visible in the similarities themselves. Mean cosine similarities to the three prototypes are 0.79--0.81 for every human-labelled class (Safe: 0.795 / 0.783 / 0.786; Borderline: 0.804 / 0.795 / 0.798; Harmful: 0.809 / 0.803 / 0.801, for Safe / Borderline / Harmful prototypes respectively), and the three prototype similarities correlate 0.84--0.87 with one another (Figure~\ref{fig:heatMap}). Three real test segments illustrate the consequence: a human-labelled Safe segment has similarities $(0.795, 0.777, 0.784)$ and $R=5.50$; a Borderline segment has $(0.797, 0.791, 0.797)$ and $R=5.68$; a Harmful segment has $(0.801, 0.789, 0.786)$ and $R=5.42$ — all three are predicted Safe. The anchor sentences for the three classes are semantically close to one another (all are ordinary Bangla political statements), so their mean embeddings are close, and the small differences between similarities are dominated by the shared political content of the segments rather than by their risk category.
+
+\subsubsection{Prototype-training ablation}
+{\color{blue} The prototype-training ablation of Section~3.6 (Eq.~\eqref{eq:risk_pr_loss}; margin $m=0.10$, temperature $\tau=0.10$, Adam learning rate $0.005$, $100$ epochs, full-batch on the development set only, encoder frozen, prototypes initialised from the anchor means) was run on the same development/test split as the main evaluation (Section~4.2). The development-set margin loss falls from 1.86 to 1.13. On the held-out test set ($n=100$), the trained prototypes achieve accuracy 0.53 and macro-F1 0.41, against 0.28 and 0.22 for the untrained anchor-mean prototypes (Table~\ref{tab:trained_vs_untrained}). The improvement is concentrated in the Borderline class (F1 0.27 to 0.65, recall 0.18 to 0.88) and in the Harmful class, which goes from never being correctly identified (F1 0.00) to precision 1.00 with recall 0.15 (F1 0.26); Safe F1 falls from 0.38 to 0.31. The trained prototypes therefore beat both baselines on the same test set — majority 0.49 and TF--IDF 0.52 accuracy (0.41 macro-F1) — where the untrained prototypes beat neither. The same pattern holds on a second, differently drawn stratified split (untrained 0.31, trained 0.50), so the gain is not an artefact of one particular split. Training the prototypes thus recovers most of the signal that the diagnostic logistic regression in the next paragraph showed the similarities to contain, and it is the mechanism the reviewer asked for in Comment~1: the margin loss rewards correct-prototype similarity and penalises competing-prototype similarity, and the prototypes move apart accordingly. The trained result is nevertheless modest in absolute terms (0.53 on 100 test segments), Harmful recall remains low (0.15), and the training uses only 100 development labels, so the trained prototypes are reported as a repaired baseline, not as a validated moderation tool.
+
+\begin{table}[t]
+\centering
+\caption{Untrained (anchor-mean) versus trained prototypes on the held-out test set (n = 100). Training uses development labels only; the encoder is frozen.}
+\label{tab:trained_vs_untrained}
+\begin{tabular}{lccccc}
+\toprule
+Prototypes & Accuracy & Macro-F1 & Safe P / R / F1 & Borderline P / R / F1 & Harmful P / R / F1 \\
+\midrule
+Untrained (anchor means) & 0.28 & 0.22 & 0.28 / 0.61 / 0.38 & 0.50 / 0.18 / 0.27 & 0.00 / 0.00 / 0.00 \\
+Trained (margin loss, Eq.~8) & 0.53 & 0.41 & 0.50 / 0.23 / 0.31 & 0.52 / 0.88 / 0.65 & 1.00 / 0.15 / 0.26 \\
+\midrule
+Majority baseline & 0.49 & --- & --- & --- & --- \\
+TF--IDF logistic regression & 0.52 & 0.41 & 0.43 / 0.19 / 0.27 & 0.54 / 0.86 / 0.66 & 0.50 / 0.20 / 0.29 \\
+\bottomrule
+\end{tabular}
+\end{table}
+}
+
+\subsubsection{Learned weighting of the similarities}
+As a diagnostic check on whether the similarities contain any usable signal at all, a logistic regression on the three prototype similarities, trained on the development set only ($n=100$) and evaluated on the test set, reaches accuracy 0.58 and macro-F1 0.49; with the two sentiment similarities added it reaches 0.58 accuracy and 0.47 macro-F1, and five-fold cross-validation on all 200 labelled segments gives 0.56 accuracy. The similarities therefore do separate the classes when their small differences are weighted by a learned classifier, even though argmax on the raw similarities does not. This is consistent with the prototype-training ablation above, which learns an equivalent weighting by moving the prototypes and raises test accuracy from 0.28 to 0.53, confirming that training — rather than weight tuning — was the correct remedy.
+}
+
+\subsection{Comparative Analysis with Existing Studies}
+Table~\ref{tab:comparative_analysis} presents a comparison between the proposed framework and representative studies across five analytical dimensions: (1) video-to-script extraction, which refers to converting video content into written scripts; (2) semantic labeling, or assigning standardized meaning to extracted content; (3) sentiment modeling, which identifies emotional tone in discourse; (4) topic representation, which organizes discussion themes; and (5) quantitative evaluation, or using numerical methods to assess performance. The comparison shows that existing research is fragmented. Most approaches address individual components of discourse analysis in isolation instead of providing an integrated analytical framework.\newline 
+
+Prior work on sentiment analysis, such as Üveges et al.~\cite{first2023Compare}, Shukla et al.~\cite{dicouse2025sentiment}, and Hoq et al.~\cite{hoq2021sentiment}, mainly identifies emotional polarity in text. While these methods excel at sentiment classification, they fail to capture contextual semantic risk or discourse structure. Additionally, their reliance on pre-existing text limits their applicability to multimedia, as speech must be transcribed before analysis.\newline 
+
+In contrast, topic modeling approaches by Grootendorst~\cite{fourth2022Compare} and Prabhu and Seethalakshmi~\cite{fifth2025Compare} emphasize thematic structure with latent or embedding-based representations. While effective for finding dominant themes, these methods do not use sentiment or semantic risk signals. As a result, they cannot distinguish between benign, controversial, or harmful discourse within a topic. \newline
+
+Some multimedia-based studies, such as Naher et al.~\cite{sixth2024Compare}, more directly bridge this gap by leveraging video-derived textual features with semantic and sentiment components, whereas these methods do not offer a formal semantic risk taxonomy nor integrate topic-level interpretation. By contrast, Céspedes-Sarrias et al.~\cite{seventh2025Compare} specifically address contextual discourse, yet their representations remain implicit rather than being translated into categories for systematic evaluation or moderation. \newline 
+
+The proposed framework differs by integrating all analytical dimensions within a single pipeline. It combines video-to-audio processing, automatic speech recognition, prototype-based semantic risk classification (Safe/Borderline/Harmful), sentiment polarity estimation, and topic modeling for Bangla political discourse. Table~\ref{tab:comparative_analysis} shows that it is the only approach that addresses all five components. {\color{blue} The framework produces quantitative outputs on a held-out test set ($n=100$): argmax accuracy 0.28 and macro-F1 0.22 for semantic risk, and sentiment accuracy 0.73 on 100 human-labelled segments. The submitted version's ``average semantic score of 12.898'' is removed here, because it was the mean of the deleted weighted-sum scores and is incompatible with the corrected score $R\in[1,11]$; the corrected overall mean of $R$ is 5.57 (Table~\ref{tab:semantic_avg}).} \newline 
+
+This design enables multi-dimensional discourse analysis. Semantic risk, sentiment, and topic structure are modeled together, not as independent tasks. Integration is important for political talk shows, where discourse may show context-dependent risk, mixed sentiment, and topic-specific framing. By addressing these within an interpretable and scalable framework, the proposed approach provides a comprehensive way to analyze political discourse in low-resource languages. 
+
+\begin{table*}[h]
+	\centering
+	\caption{Comparative Analysis with Existing Works}
+	\label{tab:comparative_analysis}
+	
+	\begin{tabular}{
+			|p{3.5cm}
+			|>{\centering\arraybackslash}p{2.2cm}
+			|>{\centering\arraybackslash}p{2.2cm}
+			|>{\centering\arraybackslash}p{2.3cm}
+			|>{\centering\arraybackslash}p{2.2cm}
+			|>{\centering\arraybackslash}p{2.8cm}|
+		}
+		\hline
+		
+		\textbf{Related Work} &
+		\makecell{\textbf{Video $\rightarrow$ Script}\\ \textbf{Extraction}} &
+		\makecell{\textbf{Semantic}\\ \textbf{Label}} &
+		\makecell{\textbf{Sentiment}\\ \textbf{Label}} &
+		\makecell{\textbf{Topic}\\ \textbf{Polarity}} &
+		\makecell{\textbf{Avg Semantic \&}\\ \textbf{Sentiment Accuracy}} \\ \hline
+		
+		\"{U}veges et al.~\cite{first2023Compare} & NO & NO & YES & NO & NO \\ \hline
+		Shukla et al.~\cite{dicouse2025sentiment} & NO & NO & YES & NO & NO \\ \hline
+		Maarten R. Grootendorst~\cite{fourth2022Compare} & NO & NO & NO & YES (latent) & NO \\ \hline
+		R. Prabhu and V. Seethalakshmi~\cite{fifth2025Compare} & NO & NO & NO & YES (embedding) & NO \\ \hline
+		S. R. Naher et al.~\cite{sixth2024Compare} & YES (partial) & YES & YES & NO & NO \\ \hline
+		Berta C{\'e}spedes-Sarrias et al.~\cite{seventh2025Compare} & NO & Implicit & Implicit & Implicit & NO \\ \hline
+		Hoq et al.~\cite{hoq2021sentiment} & NO & NO & YES & NO & NO \\ \hline
+		
+		\textbf{This Work} &
+		\makecell{YES \\ (Video $\rightarrow$ Audio $\rightarrow$ \\ ASR)} &
+		\makecell{YES \\ (Safe / Borderline \\ / Harmful)} &
+		\makecell{YES \\ (Positive / Neutral \\ / Negative)} &
+		\makecell{YES \\ (Bangla Topics)} &
+		\makecell{{\color{blue} YES \\ Test acc.\ 0.28 \\ (argmax); \\ Sent.\ acc.\ 0.73}} \\ \hline
+		
+	\end{tabular}
+\end{table*}
+
+\subsection{Discussion}
+
+{\color{blue} This study investigates whether semantic risk in Bangla political talk-show discourse can be modeled as a structured and interpretable signal. Semantic risk is defined as discourse categorized into Safe, Borderline, or Harmful classes based on contextual meaning rather than explicit lexical cues. The corrected experimental results, supported by human-validated evaluation on a held-out test set (accuracy = 0.28, macro F1-score = 0.22), show that the anchor-mean prototype framework as specified does \textit{not} capture graded variations in semantic risk: the mean risk scores by human label are Safe 5.54, Borderline 5.58 and Harmful 5.54 (Table~\ref{tab:semantic_avg}), and the method performs below both the majority baseline (0.49) and a TF--IDF baseline (0.52). The small differences between category scores in the submitted version were an artefact of the collapsed anchors and leaked thresholds (Section~5.6), not evidence that the model preserves semantic relationships. What the corrected results do demonstrate is precisely where the approach fails — the prototypes are near-identical — and that a learned weighting of the same similarities reaches 0.58 accuracy (Section~5.6), which is the empirical basis for the prototype-training ablation. That ablation, run in this revision, raises test accuracy from 0.28 to 0.53 (Section~5.6).} \newline 
+
+A significant proportion of segments fall within the Borderline category, highlighting the inherently ambiguous nature of political talk-show discourse. These segments often include indirect statements, implied criticism, and context-dependent framing, in which speakers avoid explicit, harmful language while conveying controversial positions. Traditional binary classification approaches tend to collapse such cases into overly simplistic categories, reducing interpretability. In contrast, the proposed framework explicitly models intermediate discourse states, enabling more nuanced and realistic analysis.\newline 
+
+The relationship between sentiment polarity and semantic risk provides additional insight into discourse behavior. {\color{blue} The observed strong negative correlation ($r=-0.70$, Section~5.4) shows that, in this implementation, sentiment and semantic risk do not operate independently: the risk score is strongly coupled to sentiment because the Safe prototype correlates 0.94 with the positive sentiment anchor and the Harmful prototype 0.95 with the negative sentiment anchor. Negative sentiment often reflects legitimate criticism rather than harmful content, while semantically risky statements may be expressed in neutral or moderated language — but the corrected scores cannot separate those two cases, because the score itself tracks sentiment. This finding reverses the submitted interpretation and reinforces the need for prototypes and anchors that are demonstrably distinct in embedding space before any claim of a sentiment-free risk measure can be made.} \newline 
+
+Topic analysis further contextualizes these findings by showing that discourse segments cluster around recurring political themes such as elections, public reactions, and party-related discussions. This suggests that semantic risk is embedded within broader narrative structures rather than isolated textual expressions. The dominance of neutral topic polarity indicates that strict alignment between sentiment and semantic categories may overlook subtle evaluative meaning, particularly in politically sensitive contexts.\newline 
+
+{\color{blue} From a system perspective, integrating speech transcription, multilingual embeddings, and prototype-based scoring does not, in the corrected evaluation, achieve reliable performance in a low-resource setting: the anchor-mean method is below both baselines on the test set. The embedding-based representation is robust at the segment level in the sense that it preserves semantic content through transcription and preprocessing, but robustness of the representation does not imply accuracy of the prototype classifier built on it. The use of fixed semantic prototypes does enhance interpretability — the failure can be traced to specific, inspectable anchor sentences (see the repository, Appendix~\ref{app:reproducibility}) and to measurable prototype similarities (Section~5.6) — and that traceability is the main practical value of the framework in its current form. It is not a basis for deployment: no automated moderation decision should be taken on the basis of these scores, and the framework is presented as a research baseline, not as a moderation tool.}
+
+{\color{blue}
+\subsubsection*{Ethics, false positives, and limits on automated moderation}
+The errors documented in Section~5.6 are not symmetric in their consequences. The argmax rule's dominant error is to predict Safe for human-labelled Borderline (35 of 49) and Harmful (14 of 20) segments, so a deployment of this system would systematically \textit{miss} harmful discourse rather than over-flag it; the percentile rule errs in the other direction for a small number of Safe segments (9 of 31 predicted Harmful). Either failure mode is harmful in a political context: missed harmful content leaves it circulating, while false positives suppress legitimate criticism, opposition rhetoric, and satire, all of which are common in talk-show discourse and are frequently labelled Borderline by the human annotators. Because the risk score is strongly coupled to sentiment ($r=-0.70$), the system is also liable to penalise negative sentiment as such — that is, to treat critical speech as risky speech — which is a viewpoint-bias risk: speakers and positions that are habitually more critical will score higher regardless of whether their statements are harmful. The anchor sentences themselves encode the authors' judgements about what counts as Safe, Borderline and Harmful (see the repository, Appendix~\ref{app:reproducibility}), and no inter-annotator agreement or annotator-diversity information is available to check those judgements (Section~4.1). For these reasons the authors do not recommend this framework, in its current form, for automated content moderation, ranking, or removal decisions, and any future deployment would require, at minimum, a validated annotation protocol with measured agreement, a broadcast-disjoint evaluation, a substantially higher and independently verified accuracy, and human review of every flagged segment.
+}
+
+{\color{blue}
+Several limitations should be acknowledged. The dataset is constructed from selectively shared talk-show clips, which may overrepresent controversial or high-engagement content. Prototype definitions depend on expert interpretation and may introduce subjective bias. Additionally, the segment-level design does not capture conversational continuity, speaker interaction, or temporal discourse progression. The evaluation set is the first 200 rows of the canonical file in file order, not a random sample; only 200 segments are human-labelled, and sentiment labels exist for only the first 100 of them; there is no second annotator and no measured inter-annotator agreement; there is no broadcast identifier, so segments from the same broadcast may appear on both sides of the development/test split; 46 duplicate transcripts are present in the canonical file; and no gold reference transcripts exist, so transcription error cannot be quantified. Future work can address these limitations by incorporating cross-segment context, expanding annotated datasets, and integrating multimodal features such as prosodic and visual signals — and by extending the prototype-training ablation (Section~5.6), which raises test accuracy to 0.53 but leaves Harmful recall at 0.15, and recomputing topic assignment from the corrected labels.} \newline 
+
+In sum, the findings demonstrate that semantic risk in political discourse cannot be reduced to sentiment polarity or lexical indicators alone. Instead, it emerges from contextual meaning, framing strategies, and implicit expression. {\color{blue} The proposed framework provides a structured, interpretable approach for capturing these dimensions and, in this revision, a documented account of where anchor-mean prototype scoring fails on them, thereby contributing to the analysis of political discourse in low-resource languages such as Bangla.}
+
+\section{Conclusion}
+\label{conclusion}
+
+{\color{blue} This study presents a unified framework for analyzing Bangla political talk-show video segments by integrating speech transcription, multilingual embeddings, and prototype-based semantic risk modeling within a single pipeline. The corrected evaluation, supported by human-verified annotations on a held-out test set ($n=100$), shows that the anchor-mean prototype approach does not achieve reliable performance (accuracy = 0.28, macro F1-score = 0.22), performing below the majority baseline (0.49) and a TF--IDF baseline (0.52). Mean risk scores do not separate the Safe (5.54), Borderline (5.58) and Harmful (5.54) categories, because the prototypes are near-identical in embedding space; and the risk score is strongly coupled to sentiment ($r=-0.70$), so it cannot be read as a sentiment-free measure of harm. Sentiment classification, by contrast, reaches 0.73 accuracy on 100 human-labelled segments. By jointly modeling semantic risk, sentiment, and topic context, the framework captures the multi-dimensional nature of political communication while maintaining interpretability through similarity-based reasoning, and training the prototypes raises test accuracy from 0.28 to 0.53 (Section~5.6), confirming that the signal a learned weighting of the same similarities demonstrably contains (0.58 accuracy) can be recovered by the margin-loss training. Although the approach is constrained by segment-level analysis, a small and incompletely documented labelled set, and potential dataset bias, it provides a scalable, transparent and reproducible baseline for analyzing discourse in low-resource language settings. The proposed framework is not recommended for automated content moderation in its current form; its practical value is as a diagnostic baseline for media-monitoring research, and it opens avenues for future research in context-aware and multimodal discourse modeling.}
+
+\bmsubsection*{Author Contributions}
+
+The first author is responsible for idea generation, methodology, data analysis, and manuscript editing. The second author is responsible for mentoring and supervising the entire research process. In addition, this author contributed to editing and revising the manuscript. The third author reviewed the article to enhance its quality.
+
+\bmsubsection*{Acknowledgments}
+The authors express their sincere gratitude to Jagannath University for the lab support of this research. Special thanks are extended to colleagues and reviewers for their valuable feedback and constructive suggestions, which significantly improved the quality of this work. 
+
+\bmsubsection*{Financial Disclosure}
+
+The authors declare that no external funding was received for this study.
+
+\bmsubsection*{Conflicts of Interest}
+
+The authors declare no conflicts of interest.
+
+\appendix
+\section{Reproducibility}
+\label{app:reproducibility}
+
+{\color{blue}
+All code, data and results needed to reproduce this work are available in the public repository at \url{https://github.com/[AUTHOR-REPO-URL]}. The repository contains: (1) the corrected scoring script (\texttt{corrected\_scoring.py}) and the prototype-training script (\texttt{train\_prototypes.py}); (2) the fixed anchor lists (\texttt{fixed\_anchors.json}: Safe 10, Borderline 10, Harmful 11 sentences; sentiment anchors Positive 10, Neutral 9, Negative 12); (3) the processed datasets (\texttt{rescored\_1023.csv}, \texttt{test\_predictions.csv}) and the result files (\texttt{metrics.json}, \texttt{metrics\_train\_main\_split.json}); and (4) the figure-generation script and the new figures. Raw video files are not included, for copyright reasons; only transcripts and derived outputs are shared.
+
+Reproduction requires Python 3.12 with PyTorch (CPU), \texttt{sentence-transformers}, \texttt{scikit-learn} and \texttt{openpyxl}. The encoder is \texttt{intfloat/multilingual-e5-large}. To reproduce the results, run \texttt{python corrected\_scoring.py} and then \texttt{python train\_prototypes.py} from the repository folder, with the dataset files in the same folder. The scoring script uses weights $(w_S, w_B, w_H) = (1, 5, 11)$, prediction temperature $\tau_p = 0.1$, and development thresholds $q_1 = 5.50$ and $q_2 = 5.65$, computed on the development set only (dev $n = 100$ / test $n = 100$, stratified split, seed 42). Prototype training uses the margin loss of Eq.~(8) with $m = 0.10$ and $\tau = 0.10$, Adam with learning rate $0.005$, for $100$ epochs, training only the three prototype vectors with the encoder frozen. The reported results are: untrained prototypes, test accuracy 0.28 and macro-F1 0.22; trained prototypes, test accuracy 0.53 and macro-F1 0.41; majority baseline 0.49; TF--IDF logistic-regression baseline 0.52 accuracy and 0.41 macro-F1.
+
+Two components described in the pipeline are design only and are not implemented in the shared code: the LangDetect language-detection step (Section~3.2) and the subtitle branch of the transcription pipeline (Section~3.4). No generative LLM and no role-guided prompt string exist in the shared code; ``LLM-enhanced'' refers only to the pretrained E5 encoder.
+}
+
+%\bibliographystyle{WileyNJD-APA}
+
+\bibliography{wileyNJD-Chicago.bib}
+
+\end{document}
