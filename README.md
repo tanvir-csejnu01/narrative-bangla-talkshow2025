@@ -1,4 +1,4 @@
-# LLM-Enhanced Prototype Learning for Semantic Risk Analysis of Bangla Political Talk-Show Videos
+# LLM-Enhanced Prototype Learning for Semantic...
 
 Reproducibility repository for manuscript 7510407 (submitted to *Engineering Reports*).
 All numbers in the revised manuscript (Tables 2–4, Section 5.6) come from the scripts in this repository.
